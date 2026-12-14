@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2448C9">
-<meta name="dd-version" content="1.8">
+<meta name="dd-version" content="1.9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -147,6 +147,45 @@ td.soft{color:var(--soft)}
 .vlist{list-style:none;padding:0;margin:8px 0 0}.vlist li{border-top:1px solid var(--line);padding:10px 0}.vlist li:first-child{border-top:0}
 ol.steps{padding-left:20px;margin:6px 0}ol.steps li{margin:4px 0}
 code{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--gry);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.tgroup{margin-bottom:18px}
+.tghead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.tghead h3{font-size:15px;margin:0}
+.tghead .dot{width:10px;height:10px;border-radius:50%;background:currentColor;flex:none}
+.tghead .cnt{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px}
+.g-red .tghead{color:var(--red)}.g-red .cnt{background:var(--redbg)}
+.g-blu .tghead{color:var(--brand)}.g-blu .cnt{background:var(--brand2)}
+.g-gry .tghead{color:var(--soft)}.g-gry .cnt{background:var(--line)}
+.tghead .mute{font-weight:400}
+.tnone{background:var(--card);border:1px dashed var(--line2);border-radius:12px;padding:14px 16px;color:var(--mute);font-size:14px}
+table.tk{min-width:640px}
+table.tk th .badge{margin-left:6px}
+button svg{flex:none}
+@media(max-width:640px){
+  table.tk{min-width:0}
+  .tk thead{display:none}
+  .tk tbody,.tk tr,.tk tbody th{display:block}
+  .tk tr{padding:12px 14px;border-bottom:1px solid var(--line)}
+  .tk tbody tr:last-child{border-bottom:0}
+  .tk tbody th,.tk td{padding:0;border:0}
+  .tk tbody th{font-size:15px;line-height:1.35;margin-bottom:4px}
+  .tk td{display:inline;font-size:13px}
+  .tk td+td::before{content:" · ";color:var(--mute)}
+  .tk td:last-child{display:none}
+  table.stack{min-width:0!important}
+  .stack thead{display:none}
+  .stack tbody,.stack tr,.stack tbody th,.stack td{display:block}
+  .stack tr{padding:12px 14px;border-bottom:1px solid var(--line)}
+  .stack tbody tr:last-child{border-bottom:0}
+  .stack tbody th,.stack td{padding:0;border:0}
+  .stack td{margin-top:6px;font-size:13px}
+  .stack .asg select{flex:1 1 160px}
+  .chips2{flex-wrap:nowrap;overflow-x:auto;margin:0 -12px 12px;padding:0 12px 4px;scrollbar-width:none}
+  .chips2 button{flex:none}
+  .tools{width:100%}
+  .tools>span.small{flex:1 0 100%}
+  .tools>button:not(.ver){flex:1 1 0;padding:8px 4px;gap:5px;font-size:13px}
+  .tools .lg{display:none}
+}
 .vfoot{text-align:center;font-size:13px;color:var(--mute);padding:18px 0 4px}.vfoot a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}h1{font-size:23px}.tile .n{font-size:30px}.card{padding:14px}.row>*{flex-basis:100%}}
 </style>
@@ -168,7 +207,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '1.8';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '1.9';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -362,6 +401,7 @@ function coCard(c){
     </button>
     <div class="ft">${mail}${muse}</div></article>`;
 }
+function dayLabel(ymd){ const [y,m,dd] = ymd.split('-').map(Number); return DAYS[new Date(Date.UTC(y, m-1, dd)).getUTCDay()] + ', ' + MON[m-1] + ' ' + dd; }
 function taskSection(d){
   const NEED = 'Needs a company';
   const names = d.companies.map(c => c.name);
@@ -371,11 +411,23 @@ function taskSection(d){
   const chips = [['All', d.tasks.length]].concat(names.map(n => [n, count(n)]));
   const needN = count(NEED); if (needN) chips.push([NEED, needN]);
   const list = d.tasks.filter(t => f === 'All' || (f === NEED ? !t.company : t.company === f));
-  return `<section aria-labelledby="tk"><div class="sechead" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:baseline"><h2 id="tk" style="margin:0">My tasks · due today and overdue</h2><span class="small mute">${f === 'All' ? 'All companies' : esc(f)} · ${plural(list.length, 'task')}</span></div>
+  const by = w => list.filter(t => (t.when || (t.late ? 'overdue' : 'today')) === w);
+  const G = [
+    ['overdue', 'Overdue', 'Oldest first', 'g-red', 'Nothing overdue.'],
+    ['today', 'Today', dayLabel(d.today), 'g-blu', 'Nothing due today.'],
+    ['tomorrow', 'Tomorrow', d.tomorrow ? dayLabel(d.tomorrow) : '', 'g-gry', 'Nothing due tomorrow.']
+  ].map(g => g.concat([by(g[0])]));
+  const row = r => `<tr><th scope="row">${esc(r.task)}${r.late ? ` <span class="badge b-red">${r.late === 1 ? '1 day late' : r.late + ' days late'}</span>` : ''}</th>
+    <td class="soft">${r.company ? esc(r.company) : '<span class="badge b-red">Needs a company</span>'}</td>
+    <td class="mute">${esc([r.client && r.client !== r.company ? r.client : '', r.project].filter(Boolean).join(' · ')) || '—'}</td>
+    <td class="mute">${esc(r.accountName || '')}</td></tr>`;
+  const group = g => `<div class="tgroup ${g[3]}"><div class="tghead"><span class="dot" aria-hidden="true"></span><h3>${g[1]}</h3><span class="cnt">${g[5].length}</span><span class="small mute">${esc(g[2])}</span></div>
+    ${g[5].length ? `<div class="tblbox${g[0] === 'overdue' ? ' warn' : ''}"><table class="tk"><thead><tr><th style="width:38%">Task</th><th style="width:18%">Company</th><th style="width:30%">Client · project</th><th style="width:14%">Paymo</th></tr></thead><tbody>
+    ${g[5].map(row).join('')}</tbody></table></div>` : `<div class="tnone">${g[4]}</div>`}</div>`;
+  const sum = G.map(g => g[5].length + ' ' + g[1].toLowerCase()).join(' · ');
+  return `<section aria-labelledby="tk"><div class="sechead" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:baseline"><h2 id="tk" style="margin:0">My tasks</h2><span class="small mute">${f === 'All' ? 'All companies' : esc(f)} · ${sum}</span></div>
     <div class="chips2" role="group" aria-label="Filter tasks by company">${chips.map(c => `<button data-cof="${esc(c[0])}" aria-pressed="${f === c[0]}" class="${f === c[0] ? 'on' : ''}${c[1] ? '' : ' zero'}">${esc(c[0])}<i>${c[1]}</i></button>`).join('')}</div>
-    ${list.length ? `<div class="tblbox"><table style="min-width:640px"><thead><tr><th style="width:36%">Task</th><th style="width:18%">Company</th><th style="width:30%">Client · project</th><th style="width:16%">Due</th></tr></thead><tbody>
-    ${list.map(r => `<tr><th scope="row">${esc(r.task)}</th><td class="soft">${r.company ? esc(r.company) : '<span class="badge b-red">Needs a company</span>'}</td><td class="mute">${esc([r.client, r.project].filter(Boolean).join(' · '))}${r.accountName ? `<div class="small">${esc(r.accountName)}</div>` : ''}</td><td>${dueBadge(r)}</td></tr>`).join('')}
-    </tbody></table></div>` : '<div class="card empty">Nothing due today or overdue here.</div>'}</section>`;
+    ${G.map(group).join('')}</section>`;
 }
 function homeView(){
   const d = S.data.dash;
@@ -387,7 +439,7 @@ function homeView(){
   const un = d.unassigned;
   const unSec = un.length ? `<section aria-labelledby="na">
       <div class="sechead"><h2 id="na" style="margin:0">Needs a company</h2><p>These came from a Paymo client that isn't matched to a company yet. Pick one, and future tasks from that client go there automatically.</p></div>
-      <div class="tblbox warn"><table style="min-width:700px"><thead><tr><th style="width:30%">Task</th><th style="width:28%">From</th><th style="width:42%">Assign to</th></tr></thead><tbody>
+      <div class="tblbox warn"><table class="stack" style="min-width:700px"><thead><tr><th style="width:30%">Task</th><th style="width:28%">From</th><th style="width:42%">Assign to</th></tr></thead><tbody>
       ${un.map((r, i) => `<tr><th scope="row">${esc(r.task)}<div style="margin-top:4px">${dueBadge(r)}</div></th>
         <td class="soft">${esc(r.accountName)} · ${esc(r.client || r.project || 'No client')}${r.client && r.project ? `<div class="small mute">${esc(r.project)}</div>` : ''}</td>
         <td><div class="asg"><label class="sr" for="as-${i}">Company for ${esc(r.task)}</label><select id="as-${i}"><option value="">Choose a company…</option>${opts}</select><button class="primary" data-assign="${i}">Assign</button></div>
@@ -398,7 +450,7 @@ function homeView(){
   const late = t.oldestLate ? 'Oldest is ' + plural(t.oldestLate, 'day') + ' late' : 'Nothing late';
   return `<div class="top"><div><p class="eyebrow">${esc(dhead(d.today))}</p><h1>${hello()}${S.me.name && S.me.name !== 'Owner' ? ', ' + esc(S.me.name.split(' ')[0]) : ''}</h1></div>
       <div class="tools"><span class="small mute">Paymo updated ${esc(tclock(d.sync.last))} · auto every 15 min</span>
-      <button id="b-rp">${ICON_REFRESH}Refresh Paymo</button><button id="b-rg">${ICON_REFRESH}Refresh Gmail</button><button id="b-ra" class="primary">${ICON_REFRESH}Refresh all</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}<button class="ver" data-go="${isAdmin() ? 'settings' : 'home'}">v${esc(PAGE_VERSION)}</button></div></div>
+      <button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span><span class="lg">Refresh </span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span><span class="lg">Refresh </span>Gmail</span></button><button id="b-ra" class="primary" aria-label="Refresh all">${ICON_REFRESH}<span><span class="lg">Refresh </span>All</span></button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}<button class="ver" data-go="${isAdmin() ? 'settings' : 'home'}">v${esc(PAGE_VERSION)}</button></div></div>
     ${noteHtml()}${setupMsg}${errs}
     <section aria-label="Totals"><div class="tiles">
       ${tile('Due today', t.today, 'Both Paymo accounts')}

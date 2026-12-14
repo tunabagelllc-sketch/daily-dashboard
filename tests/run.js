@@ -18,6 +18,7 @@ const A = (path, where) => {
     { id: 103, name: 'Not mine', project_id: 11, users: [9], due_date: today, complete: false },
     { id: 104, name: 'Fleishigs layout', project_id: 13, users: [7], due_date: addDays(-1), complete: false },
     { id: 105, name: 'Later thing', project_id: 11, users: [7], due_date: addDays(5), complete: false },
+    { id: 120, name: 'Tomorrow thing', project_id: 13, users: [7], due_date: addDays(1), complete: false },
     { id: 106, name: 'Internal cleanup', project_id: 14, users: [7], due_date: null, complete: false },
     { id: 107, name: 'Done already', project_id: 11, users: [7], due_date: today, complete: true },
     { id: 108, name: 'Old archived task', project_id: 15, users: [7], due_date: addDays(-400), complete: false },
@@ -87,7 +88,7 @@ console.log('Paymo keys');
 r = api('saveKey', { token: T, slot: 1, key: 'KEY-WRONG-123' });
 ok(!r.ok && /did not accept/.test(r.error), 'bad key refused');
 r = api('saveKey', { token: T, slot: 1, key: 'KEY-AAAAAAAAAA' });
-ok(r.ok && r.data.slots[0].connected && r.data.slots[0].name === 'Mann Sales' && r.data.slots[0].count === 3, 'account 1 connected: 3 of mine due today or overdue (later, undated, done, archived left out)');
+ok(r.ok && r.data.slots[0].connected && r.data.slots[0].name === 'Mann Sales' && r.data.slots[0].count === 4, 'account 1 connected: 4 of mine due tomorrow or earlier (later, undated, done, archived left out)');
 ok(r.data.slots[0].key === '••••AAAA', 'key is masked');
 r = api('saveKey', { token: T, slot: 2, key: 'KEY-AAAAAAAAAA' });
 ok(!r.ok && /already used/.test(r.error), 'same key twice refused');
@@ -104,6 +105,8 @@ eq([co('Bonus').today, co('Bonus').accounts], [1, ['Tuna Bagel LLC']], 'Bonus ma
 eq(d.unassigned.map(t => t.taskId), ['101', '102', '202'], 'unmatched tasks listed (Acme; Hechel Melech)');
 ok(d.tasks[0].taskId === '102' && d.tasks[0].late === 4, 'task list starts with the oldest late task');
 ok(d.tasks.every(t => t.taskId !== '103' && t.taskId !== '107' && t.taskId !== '105' && t.taskId !== '106' && t.taskId !== '108' && t.taskId !== '109' && t.taskId !== '110'), 'not mine, done (flag or status), done projects, later, undated and archived left out');
+ok(d.tasks.some(t => t.taskId === '120' && t.when === 'tomorrow') && d.tomorrow === addDays(1), 'tomorrow task included and marked tomorrow');
+eq([d.totals.today, co('Fleishigs').tomorrow], [d.totals.today, 1], 'tomorrow counted on its company, not in Due today');
 
 console.log('assign');
 const acme = d.unassigned.find(t => t.taskId === '101');

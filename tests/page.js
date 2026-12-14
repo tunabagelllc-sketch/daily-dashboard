@@ -5,10 +5,11 @@ const { makeEnv } = require('./mock');
 let pass = 0;
 function ok(c, m) { assert.ok(c, m); pass++; console.log('  ok -', m); }
 
+const TOMORROW = (() => { const d = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })();
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const A = (p, w) => ({
   me: { users: [{ id: 7, name: 'Yanky Perl' }] }, company: { company: { name: 'Mann Sales' } },
-  tasks: { tasks: [{ id: 1, name: 'Proofs <b>x</b>', project_id: 11, users: [7], due_date: today }, { id: 2, name: 'Layout', project_id: 12, users: [7], due_date: '2026-01-02' }] },
+  tasks: { tasks: [{ id: 1, name: 'Proofs <b>x</b>', project_id: 11, users: [7], due_date: today }, { id: 2, name: 'Layout', project_id: 12, users: [7], due_date: '2026-01-02' }, { id: 3, name: 'Plan ahead', project_id: 12, users: [7], due_date: TOMORROW }] },
   projects: { projects: [{ id: 11, name: 'Campaign', client_id: 1 }, { id: 12, name: 'Issue', client_id: 2 }] },
   clients: { clients: [{ id: 1, name: 'Acme Dental' }, { id: 2, name: 'Fleishigs' }] }
 }[p] || {});
@@ -46,16 +47,17 @@ const text = () => w.document.getElementById('app').textContent;
   ok(!/in inbox|· 20 inbox/.test(text()) && /5 unread/.test(text()), 'Gmail shows unread only');
   ok($$('[data-gmail]').length === 6 && !w.document.querySelector('[data-gmail="Mann Sales"]'), 'Link a Gmail account on each card without one');
   ok($$('[data-ask]').length === 1, 'refresh button next to the inbox');
-  const rows = () => $$('#app table tbody tr').filter(r => !r.querySelector('select')).map(r => r.querySelector('th').textContent);
-  ok($$('.chips2 button').length === 9 && rows().length === 2, 'filter chips: All + 7 companies + Needs a company; all tasks shown');
+  const rows = () => $$('#app table tbody tr').filter(r => !r.querySelector('select')).map(r => r.querySelector('th').firstChild.textContent.trim());
+  ok($$('.chips2 button').length === 9 && rows().length === 3 && $$('.tgroup').length === 3, 'filter chips: All + 7 companies + Needs a company; three groups, all tasks shown');
   $$('.chips2 button').find(b => /^Fleishigs/.test(b.textContent)).click(); await wait(10);
-  ok(rows().length === 1 && rows()[0] === 'Layout' && /Fleishigs · 1 task/.test(text()), 'Fleishigs chip shows only its task');
+  ok(rows().length === 2 && rows()[0] === 'Layout' && rows()[1] === 'Plan ahead' && /Fleishigs · 1 overdue · 0 today · 1 tomorrow/.test(text()), 'Fleishigs chip: its overdue and tomorrow tasks');
+  ok(/days late/.test($$('.g-red tbody th')[0].textContent) && /Plan ahead/.test($('.g-gry').textContent) && /Nothing due today\./.test(text()), 'tasks land in the right group, empty group says so');
   $$('.chips2 button').find(b => /^Needs a company/.test(b.textContent)).click(); await wait(10);
   ok(rows().length === 1 && /Proofs/.test(rows()[0]), 'Needs a company chip');
   $$('.co .pick').find(b => /Bonus/.test(b.textContent)).click(); await wait(10);
-  ok($$('.co.on').length === 1 && /Nothing due today or overdue here/.test(text()), 'clicking a company tile filters (empty)');
+  ok($$('.co.on').length === 1 && /Nothing overdue\./.test(text()) && /Nothing due tomorrow\./.test(text()), 'clicking a company tile filters (empty)');
   $$('.co .pick').find(b => /Bonus/.test(b.textContent)).click(); await wait(10);
-  ok($$('.co.on').length === 0 && rows().length === 2, 'clicking it again shows all');
+  ok($$('.co.on').length === 0 && rows().length === 3, 'clicking it again shows all');
   ok($$('.co').length === 7, 'seven company cards');
   ok(/Needs a company/.test(text()) && $$('[data-assign]').length === 1, 'one task needs a company');
   ok(!/<b>/.test(text()) || $$('b').every(b => b.textContent !== 'x'), 'task names are escaped');

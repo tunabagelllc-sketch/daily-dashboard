@@ -20,8 +20,9 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.8';
+  var VERSION = '1.9';
   var UPDATES = [
+    ['1.9', 'Dec 14, 2026', 'My tasks is split into Overdue, Today and Tomorrow. Tomorrow\'s tasks are pulled from Paymo too. Task lists read as cards on a phone.'],
     ['1.8', 'Dec 14, 2026', 'Three refresh buttons at the top: Refresh Paymo, Refresh Gmail (every inbox), and Refresh all.'],
     ['1.7', 'Dec 14, 2026', 'New layout: smaller company tiles, 4 per row and centered. Filter your tasks by company with the buttons above the list, or by clicking a company.'],
     ['1.6', 'Dec 14, 2026', 'Refresh button next to each Gmail account (needs the new Gmail script). "Show tasks" on each company card lists its tasks due today and overdue. Gmail shows unread only; the inbox total is gone.'],
@@ -132,6 +133,7 @@ var App = (function () {
   }
   function mstr_(v) { return dstr_(v).slice(0, 7); }
   function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+  function tomorrow_(today) { var d = new Date((today || today_()) + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); }
   function bool_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
   function n_(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
   function money_(n) { return Math.round(n_(n) * 100) / 100; }
@@ -458,11 +460,11 @@ var App = (function () {
 
   /**
    * Tasks for the dashboard: assigned to this key's own user, not completed, in an active project,
-   * and due today or earlier. Future, undated, completed and archived-project tasks are left out.
+   * and due tomorrow or earlier. Later, undated, completed and archived-project tasks are left out.
    */
   function pullSlot_(slot) {
     var key = keyOf_(slot);
-    var who = whoIs_(key), uid = Number(who.userId), today = today_();
+    var who = whoIs_(key), uid = Number(who.userId), last = tomorrow_();
     var tasks = listTry_('tasks', key, [
       { where: 'complete=false and users in (' + uid + ')' },
       { where: 'complete=false' }
@@ -481,7 +483,7 @@ var App = (function () {
       var mine = Array.isArray(t.users) ? t.users.map(Number).indexOf(uid) >= 0 : Number(t.user_id) === uid;
       if (!mine) return false;
       var due = String(t.due_date || '').slice(0, 10);
-      if (!due || due > today) return false;
+      if (!due || due > last) return false;
       var p = projects[t.project_id];
       if (!p || p.active === false || p.active === 0) return false;
       if (p.complete === true || (p.status_id && doneProject[p.status_id])) return false;
@@ -559,7 +561,7 @@ var App = (function () {
   }
 
   // ---------- numbers ----------
-  function bucket_(due, today) { if (!due) return 'none'; return due < today ? 'overdue' : due === today ? 'today' : 'later'; }
+  function bucket_(due, today) { if (!due) return 'none'; return due < today ? 'overdue' : due === today ? 'today' : due === tomorrow_(today) ? 'tomorrow' : 'later'; }
   function daysLate_(due, today) { return Math.round((Date.parse(today) - Date.parse(due)) / DAY); }
 
   function inboxes_() {
@@ -604,11 +606,11 @@ var App = (function () {
     var today = today_(), tasks = taskRows_(), boxes = inboxes_(), cos = companies_();
     var names = {}; SLOTS.forEach(function (s) { names[String(s)] = acctName_(s); });
     var byCo = {};
-    cos.forEach(function (c) { byCo[c.name] = { name: c.name, subtitle: c.subtitle, muse: c.muse, today: 0, overdue: 0, later: 0, accounts: [], inboxes: [] }; });
+    cos.forEach(function (c) { byCo[c.name] = { name: c.name, subtitle: c.subtitle, muse: c.muse, today: 0, overdue: 0, tomorrow: 0, later: 0, accounts: [], inboxes: [] }; });
     tasks.forEach(function (r) {
       var c = byCo[r.company]; if (!c) return;
       var b = bucket_(r.due, today);
-      if (b === 'today') c.today++; else if (b === 'overdue') c.overdue++; else c.later++;
+      if (b === 'today') c.today++; else if (b === 'overdue') c.overdue++; else if (b === 'tomorrow') c.tomorrow++; else c.later++;
       var an = names[r.account] || 'Paymo ' + r.account;
       if (c.accounts.indexOf(an) < 0) c.accounts.push(an);
     });
@@ -618,11 +620,11 @@ var App = (function () {
       var v = { email: b.email, unread: b.unread, inbox: b.inbox, checked: b.checked, stale: b.stale, asked: ask && Date.now() - ask < 10 * 60000 ? ask : 0 };
       if (byCo[b.company]) byCo[b.company].inboxes.push(v); else loose.push(v);
     });
-    var list = tasks.filter(function (r) { var b = bucket_(r.due, today); return b === 'today' || b === 'overdue'; })
+    var list = tasks.filter(function (r) { var b = bucket_(r.due, today); return b === 'today' || b === 'overdue' || b === 'tomorrow'; })
       .sort(function (x, y) { return x.due < y.due ? -1 : x.due > y.due ? 1 : x.task.localeCompare(y.task); })
       .map(function (r) {
         return { account: r.account, accountName: names[r.account] || '', taskId: r.taskId, task: r.task, project: r.project,
-                 client: r.client, company: r.company, due: r.due, late: r.due < today ? daysLate_(r.due, today) : 0 };
+                 client: r.client, company: r.company, due: r.due, late: r.due < today ? daysLate_(r.due, today) : 0, when: bucket_(r.due, today) };
       });
     var unassigned = tasks.filter(function (r) { return !r.company; })
       .sort(function (x, y) { return (x.client + x.project).localeCompare(y.client + y.project) || (x.due || '9').localeCompare(y.due || '9'); })
@@ -632,7 +634,7 @@ var App = (function () {
       });
     var s = syncInfo_();
     var connected = SLOTS.filter(function (sl) { return !!keyOf_(sl); }).length;
-    return { today: today, version: VERSION, totals: totals_(tasks, boxes, today), companies: cos.map(function (c) { return byCo[c.name]; }),
+    return { today: today, tomorrow: tomorrow_(today), version: VERSION, totals: totals_(tasks, boxes, today), companies: cos.map(function (c) { return byCo[c.name]; }),
              looseInboxes: loose, tasks: list, unassigned: unassigned, sync: { last: s.last || 0, errors: s.errors || [] },
              connected: connected, inboxCount: boxes.length };
   }
