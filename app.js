@@ -20,8 +20,10 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.4';
+  var VERSION = '1.6';
   var UPDATES = [
+    ['1.6', 'Dec 14, 2026', 'Refresh button next to each Gmail account (needs the new Gmail script). "Show tasks" on each company card lists its tasks due today and overdue. Gmail shows unread only; the inbox total is gone.'],
+    ['1.5', 'Dec 14, 2026', 'Each company card has "Link a Gmail account": it copies the Gmail script with that company already filled in. Also in Settings under each company.'],
     ['1.4', 'Dec 14, 2026', 'The reporter script always gets the public web app address, so Gmail reports reach the dashboard.'],
     ['1.3', 'Dec 14, 2026', 'Tasks or projects with a Done/Complete status in Paymo are left out too.'],
     ['1.2', 'Dec 14, 2026', 'Only tasks assigned to you, not completed, in active projects, and due today or overdue.'],
@@ -610,7 +612,8 @@ var App = (function () {
     });
     var loose = [];
     boxes.forEach(function (b) {
-      var v = { email: b.email, unread: b.unread, inbox: b.inbox, checked: b.checked, stale: b.stale };
+      var ask = Number(props_().getProperty('ask:' + b.email) || 0);
+      var v = { email: b.email, unread: b.unread, inbox: b.inbox, checked: b.checked, stale: b.stale, asked: ask && Date.now() - ask < 10 * 60000 ? ask : 0 };
       if (byCo[b.company]) byCo[b.company].inboxes.push(v); else loose.push(v);
     });
     var list = tasks.filter(function (r) { var b = bucket_(r.due, today); return b === 'today' || b === 'overdue'; })
@@ -678,7 +681,13 @@ var App = (function () {
       if (!secret || String(b.secret || '') !== secret) throw new Error('Wrong secret.');
       var email = norm_(b.email);
       if (!validEmail_(email)) throw new Error('Bad email.');
+      if (b.check === true) {
+        // A quick "anything for me?" ping from the reporter, every minute. Writes nothing.
+        out = { ok: true, refresh: !!props_().getProperty('ask:' + email) };
+        return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+      }
       var hint = String(b.company || '').trim();
+      props_().deleteProperty('ask:' + email);
       withLock_(function () {
         var t = read_('Inboxes'), row = null;
         t.rows.forEach(function (r) { if (norm_(r.Email) === email) row = r; });
@@ -693,6 +702,14 @@ var App = (function () {
       out = { ok: false, error: String(err.message || err) };
     }
     return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  /** Refresh button next to an inbox: its reporter sees this within about a minute and sends fresh counts. */
+  function askInbox(a) {
+    var email = norm_(a.email);
+    if (!inboxes_().some(function (b) { return b.email === email; })) throw new Error('That Gmail account is not on the dashboard.');
+    props_().setProperty('ask:' + email, String(Date.now()));
+    return { asked: email };
   }
 
   // ---------- settings (admin) ----------
@@ -842,14 +859,18 @@ var App = (function () {
   }
 
   /** The reporter script, with this site's address and secret filled in, for copying into each Gmail account. */
-  function reporterCode() {
+  function reporterCode(a) {
     var src = fetchSrc_('reporter.gs');
+    var want = String((a && a.company) || '').trim(), company = '';
+    companies_().forEach(function (c) { if (c.name.toLowerCase() === want.toLowerCase()) company = c.name; });
+    if (want && !company) throw new Error('No company named "' + want + '".');
     return src.replace("var HUB_URL = '';", "var HUB_URL = '" + appUrl_() + "';")
-              .replace("var SECRET = '';", "var SECRET = '" + (props_().getProperty('REPORT_SECRET') || '') + "';");
+              .replace("var SECRET = '';", "var SECRET = '" + (props_().getProperty('REPORT_SECRET') || '') + "';")
+              .replace("var COMPANY = '';", "var COMPANY = " + JSON.stringify(company).replace(/^"|"$/g, "'") + ";");
   }
 
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
-  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, assign: assign };
+  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, assign: assign, askInbox: askInbox };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
                 getSettings: getSettings, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
                 removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode };

@@ -6,7 +6,9 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 
 - **Paymo:** every 15 minutes it reads open tasks assigned to the owner of each API key, with their projects and clients. Tasks due today and overdue are counted; later and undated ones are noted on each company card.
 - **Which company a task belongs to,** in this order: a rule set for that task, its project or its client, then a client or project whose name contains a company name (for example "Fleishigs Magazine" → Fleishigs). Anything else shows under **Needs a company**, where you pick the company once. "Always use this" saves it for the whole client, so future tasks land there by themselves.
-- **Gmail:** `reporter.gs` runs inside each Gmail account and, every 15 minutes, sends only two numbers to the dashboard: unread conversations in the inbox and all conversations in the inbox. It uses a shared secret. Each inbox is linked to a company in Settings.
+- **Gmail:** `reporter.gs` runs inside each Gmail account and, every 15 minutes, sends one number to the dashboard: unread conversations in the inbox. It uses a shared secret. Once a minute it also asks whether the refresh button next to that inbox was pressed, and if so reports right away.
+- **Linking a Gmail account:** a company card with no Gmail shows **Link a Gmail account**, which copies the script with that company's name already filled in (also in Settings under each company).
+- **Show tasks:** each company card opens to list its tasks due today and overdue.
 - **Companies:** Mann Sales, Fleishigs, Bonus, Show and Sell, Shul (Hechel Melech Dinev) and Tuna Bagel to start. Rename, reorder, add and set each Muse AI link in Settings.
 - **History:** one row a day with the totals, in the History tab.
 - **Logins:** email + 6-digit PIN, 90 days per device, same as Paymo Unbilled.
@@ -28,10 +30,10 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 3. **Deploy → New deployment →** type **Web app**, *Execute as:* **Me**, *Who has access:* **Anyone**, then **Deploy**. Open the web app URL.
 4. Log in, open **Settings**, and paste an API key for each Paymo account.
 5. Paste each company's Muse AI link in Settings.
-6. For each Gmail account: copy the reporter script from Settings, paste it into a new project at script.google.com signed in as that account, run **setup** and approve.
+6. For each Gmail account: click **Link a Gmail account** on the company's card, paste into a new project at script.google.com signed in as that account, run **setup** and approve.
 
 ## Notes
 
 - The app only reads from Paymo and Gmail. It never changes anything there.
-- Gmail counts are conversations (threads), like Gmail's own inbox count.
+- The unread count is conversations (threads), like Gmail's own count.
 - Anyone who can push to this repo can run code in the owner's Google account. Keep push access to the owner only.

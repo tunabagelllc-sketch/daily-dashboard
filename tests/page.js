@@ -42,7 +42,12 @@ const text = () => w.document.getElementById('app').textContent;
 (async () => {
   await wait(80);
   console.log('home');
-  ok(/Tasks due today/.test(text()) && $$('.tile').length === 5, 'five tiles');
+  ok(/Tasks due today/.test(text()) && $$('.tile').length === 4, 'four tiles (no inbox total)');
+  ok(!/in inbox|· 20 inbox/.test(text()) && /5 unread/.test(text()), 'Gmail shows unread only');
+  ok($$('[data-gmail]').length === 6 && !w.document.querySelector('[data-gmail="Mann Sales"]'), 'Link a Gmail account on each card without one');
+  ok($$('[data-ask]').length === 1, 'refresh button next to the inbox');
+  const flc = $$('.co').find(c => /Fleishigs/.test(c.querySelector('h3').textContent));
+  ok(flc.querySelector('details.cot') && /Show tasks \(1\)/.test(flc.querySelector('summary').textContent) && /Layout/.test(flc.querySelector('details').textContent), 'Show tasks lists the company tasks');
   ok($$('.co').length === 7, 'seven company cards');
   ok(/Needs a company/.test(text()) && $$('[data-assign]').length === 1, 'one task needs a company');
   ok(!/<b>/.test(text()) || $$('b').every(b => b.textContent !== 'x'), 'task names are escaped');

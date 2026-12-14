@@ -136,6 +136,17 @@ r = api('setInbox', { token: T, email: 'me@gmail.com', company: 'Tuna Bagel' });
 ok(r.ok, 'link inbox to a company');
 r = api('dashboard', { token: T }); d = r.data;
 eq([co('Tuna Bagel').inboxes.length, d.looseInboxes.length], [1, 0], 'inbox moved');
+// refresh button: ask, the reporter's ping sees it, a report clears it
+ok(post({ secret: env.props.REPORT_SECRET, email: 'me@gmail.com', check: true }).refresh === false, 'ping: nothing asked');
+r = api('askInbox', { token: T, email: 'me@gmail.com' }); ok(r.ok, 'refresh asked');
+ok(!api('askInbox', { token: T, email: 'nobody@gmail.com' }).ok, 'unknown inbox refused');
+ok(api('dashboard', { token: T }).data.companies.find(c => c.name === 'Tuna Bagel').inboxes[0].asked > 0, 'dashboard shows it is waiting');
+ok(post({ secret: env.props.REPORT_SECRET, email: 'me@gmail.com', check: true }).refresh === true, 'ping: refresh wanted');
+eq(env.sheets['Inboxes'].length - 1, 2, 'a ping writes nothing');
+ok(post({ secret: env.props.REPORT_SECRET, email: 'me@gmail.com', unread: 3, inbox: 6 }).ok, 'fresh report');
+ok(post({ secret: env.props.REPORT_SECRET, email: 'me@gmail.com', check: true }).refresh === false, 'report clears the ask');
+ok(post({ secret: 'nope', email: 'me@gmail.com', check: true }).ok === false, 'ping needs the secret');
+r = api('dashboard', { token: T }); d = r.data;
 
 console.log('companies');
 r = api('getSettings', { token: T });
@@ -152,7 +163,11 @@ ok(!r.ok && /must start with https/.test(r.error), 'unsafe link refused');
 
 console.log('reporter + pages');
 r = api('reporterCode', { token: T });
-ok(r.ok && r.data.indexOf("var HUB_URL = 'https://script.google.com/macros/s/TEST/exec';") >= 0 && r.data.indexOf(env.props.REPORT_SECRET) >= 0, 'reporter code filled in');
+ok(r.ok && r.data.indexOf("var HUB_URL = 'https://script.google.com/macros/s/TEST/exec';") >= 0 && r.data.indexOf(env.props.REPORT_SECRET) >= 0 && r.data.indexOf("var COMPANY = '';") >= 0, 'reporter code filled in');
+r = api('reporterCode', { token: T, company: 'shul' });
+ok(r.ok && r.data.indexOf("var COMPANY = 'Shul';") >= 0, 'reporter code for one company has its name filled in');
+ok(/function tick\(\)/.test(r.data) && /everyMinutes\(1\)/.test(r.data), 'reporter checks every minute for refresh');
+ok(!api('reporterCode', { token: T, company: 'Nope Co' }).ok, 'unknown company refused');
 fresh(); ok(/Daily Dashboard/.test(C.doGet({}).html), 'page served');
 r = api('removeKey', { token: T, slot: 2 });
 ok(r.ok && !r.data.slots[1].connected, 'disconnect account 2');
