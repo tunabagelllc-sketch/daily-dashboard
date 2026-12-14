@@ -20,8 +20,9 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.3';
+  var VERSION = '1.4';
   var UPDATES = [
+    ['1.4', 'Dec 14, 2026', 'The reporter script always gets the public web app address, so Gmail reports reach the dashboard.'],
     ['1.3', 'Dec 14, 2026', 'Tasks or projects with a Done/Complete status in Paymo are left out too.'],
     ['1.2', 'Dec 14, 2026', 'Only tasks assigned to you, not completed, in active projects, and due today or overdue.'],
     ['1.1', 'Dec 14, 2026', 'Added Auto Sales as a company.'],
@@ -139,8 +140,14 @@ var App = (function () {
   function props_() { return PropertiesService.getScriptProperties(); }
   function appUrl_() {
     var u = props_().getProperty('SITE_URL');
-    if (u) return u;
-    try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+    if (!u) { try { u = ScriptApp.getService().getUrl() || ''; } catch (e) { u = ''; } }
+    return cleanUrl_(u);
+  }
+  /** The public /exec address: no signed-in account number (/u/1/), no domain path, never the /dev test link. */
+  function cleanUrl_(u) {
+    u = String(u || '').trim();
+    var m = u.match(/\/s\/([A-Za-z0-9_-]{20,})\//);
+    return m ? 'https://script.google.com/macros/s/' + m[1] + '/exec' : u;
   }
   function withLock_(fn) {
     var lock = LockService.getScriptLock();
