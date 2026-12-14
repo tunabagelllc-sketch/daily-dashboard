@@ -1,0 +1,50 @@
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # One script, so any problem shows up as an error note on the run (readable without the full log).
+      - name: Build and publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD || 'android' }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'dashboard' }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || 'android' }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          LOG="$RUNNER_TEMP/build.log"
+          fail() { echo "::error title=$1::$(tail -c 3500 "$LOG" | tr '\n' '|' | sed 's/%/%25/g')"; exit 1; }
+          {
+            echo "java: ${JAVA_HOME_17_X64:-none}  android sdk: ${ANDROID_HOME:-none}"
+            export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+            curl -sSL -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-8.7-bin.zip &&
+            unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          } > "$LOG" 2>&1 || fail "Setting up Java and Gradle"
+          export JAVA_HOME="${JAVA_HOME_17_X64:-$JAVA_HOME}"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          else
+            # No saved key yet: make one for this build. The app loads the website, so it rarely needs reinstalling.
+            keytool -genkeypair -keystore "$RUNNER_TEMP/release.keystore" -alias dashboard -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass android -keypass android -dname "CN=Daily Dashboard" >> "$LOG" 2>&1 || fail "Making the signing key"
+          fi
+          export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          "$RUNNER_TEMP/gradle-8.7/bin/gradle" -p android assembleRelease --no-daemon >> "$LOG" 2>&1 || fail "Building the APK"
+          cp android/app/build/outputs/apk/release/app-release.apk DailyDashboard.apk
+          gh release delete android --cleanup-tag --yes >> "$LOG" 2>&1 || true
+          gh release create android DailyDashboard.apk --title "Daily Dashboard Android app" \
+            --notes "Install on your phone: download DailyDashboard.apk and open it. Build ${VERSION_CODE}." >> "$LOG" 2>&1 || fail "Publishing the release"
+          echo "::notice title=Done::APK published (build ${VERSION_CODE})"
