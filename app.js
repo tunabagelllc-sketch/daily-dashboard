@@ -20,8 +20,9 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.1';
+  var VERSION = '1.2';
   var UPDATES = [
+    ['1.2', 'Dec 14, 2026', 'Only tasks assigned to you, not completed, in active projects, and due today or overdue.'],
     ['1.1', 'Dec 14, 2026', 'Added Auto Sales as a company.'],
     ['1.0', 'Dec 14, 2026', 'First version: open Paymo tasks from 2 accounts, Gmail counts from every account, sorted by company, with Muse AI links.']
   ];
@@ -443,22 +444,30 @@ var App = (function () {
     };
   }
 
-  /** Open tasks assigned to this key's user, with project and client names. */
+  /**
+   * Tasks for the dashboard: assigned to this key's own user, not completed, in an active project,
+   * and due today or earlier. Future, undated, completed and archived-project tasks are left out.
+   */
   function pullSlot_(slot) {
     var key = keyOf_(slot);
-    var who = whoIs_(key), uid = Number(who.userId);
+    var who = whoIs_(key), uid = Number(who.userId), today = today_();
     var tasks = listTry_('tasks', key, [
       { where: 'complete=false and users in (' + uid + ')' },
       { where: 'complete=false' }
     ]);
-    tasks = tasks.filter(function (t) {
-      if (t.complete === true) return false;
-      if (Array.isArray(t.users)) return t.users.map(Number).indexOf(uid) >= 0;
-      return Number(t.user_id) === uid;
-    });
     var projects = {}, clients = {};
     list_('projects', key, {}).forEach(function (p) { projects[p.id] = p; });
     list_('clients', key, {}).forEach(function (c) { clients[c.id] = c; });
+    tasks = tasks.filter(function (t) {
+      if (t.complete === true || t.complete === 1 || t.complete === '1') return false;
+      var mine = Array.isArray(t.users) ? t.users.map(Number).indexOf(uid) >= 0 : Number(t.user_id) === uid;
+      if (!mine) return false;
+      var due = String(t.due_date || '').slice(0, 10);
+      if (!due || due > today) return false;
+      var p = projects[t.project_id];
+      if (!p || p.active === false) return false;
+      return true;
+    });
     var out = tasks.map(function (t) {
       var p = projects[t.project_id] || {}, c = clients[p.client_id] || {};
       return { taskId: t.id, task: String(t.name || ''), projectId: t.project_id || '', project: String(p.name || ''),

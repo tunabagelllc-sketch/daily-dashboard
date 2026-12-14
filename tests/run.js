@@ -19,11 +19,13 @@ const A = (path, where) => {
     { id: 104, name: 'Fleishigs layout', project_id: 13, users: [7], due_date: addDays(-1), complete: false },
     { id: 105, name: 'Later thing', project_id: 11, users: [7], due_date: addDays(5), complete: false },
     { id: 106, name: 'Internal cleanup', project_id: 14, users: [7], due_date: null, complete: false },
-    { id: 107, name: 'Done already', project_id: 11, users: [7], due_date: today, complete: true }
+    { id: 107, name: 'Done already', project_id: 11, users: [7], due_date: today, complete: true },
+    { id: 108, name: 'Old archived task', project_id: 15, users: [7], due_date: addDays(-400), complete: false }
   ] };
   if (path === 'projects') return { projects: [
     { id: 11, name: 'Holiday campaign', client_id: 1 }, { id: 12, name: 'Website', client_id: 2 },
-    { id: 13, name: 'Winter issue', client_id: 3 }, { id: 14, name: 'Office', client_id: null }
+    { id: 13, name: 'Winter issue', client_id: 3 }, { id: 14, name: 'Office', client_id: null },
+    { id: 15, name: 'Archived project', client_id: 1, active: false }
   ] };
   if (path === 'clients') return { clients: [{ id: 1, name: 'Acme Dental' }, { id: 2, name: 'Acme Dental' }, { id: 3, name: 'Fleishigs Magazine' }] };
   return {};
@@ -80,7 +82,7 @@ console.log('Paymo keys');
 r = api('saveKey', { token: T, slot: 1, key: 'KEY-WRONG-123' });
 ok(!r.ok && /did not accept/.test(r.error), 'bad key refused');
 r = api('saveKey', { token: T, slot: 1, key: 'KEY-AAAAAAAAAA' });
-ok(r.ok && r.data.slots[0].connected && r.data.slots[0].name === 'Mann Sales' && r.data.slots[0].count === 5, 'account 1 connected, 5 open tasks of mine');
+ok(r.ok && r.data.slots[0].connected && r.data.slots[0].name === 'Mann Sales' && r.data.slots[0].count === 3, 'account 1 connected: 3 of mine due today or overdue (later, undated, done, archived left out)');
 ok(r.data.slots[0].key === '••••AAAA', 'key is masked');
 r = api('saveKey', { token: T, slot: 2, key: 'KEY-AAAAAAAAAA' });
 ok(!r.ok && /already used/.test(r.error), 'same key twice refused');
@@ -94,16 +96,16 @@ eq(d.totals.oldestLate, 4, 'oldest is 4 days late');
 const co = n => d.companies.find(c => c.name === n);
 eq([co('Fleishigs').overdue, co('Fleishigs').accounts], [1, ['Mann Sales']], 'Fleishigs matched by client name');
 eq([co('Bonus').today, co('Bonus').accounts], [1, ['Tuna Bagel LLC']], 'Bonus matched by client name from account 2');
-eq(d.unassigned.map(t => t.taskId), ['101', '105', '102', '202', '106'], 'unmatched tasks listed (Office has no client; Acme; Hechel Melech)');
+eq(d.unassigned.map(t => t.taskId), ['101', '102', '202'], 'unmatched tasks listed (Acme; Hechel Melech)');
 ok(d.tasks[0].taskId === '102' && d.tasks[0].late === 4, 'task list starts with the oldest late task');
-ok(d.tasks.every(t => t.taskId !== '103' && t.taskId !== '107' && t.taskId !== '105'), 'not mine, done and later tasks left out of the list');
+ok(d.tasks.every(t => t.taskId !== '103' && t.taskId !== '107' && t.taskId !== '105' && t.taskId !== '106' && t.taskId !== '108'), 'not mine, done, later, undated and archived tasks left out');
 
 console.log('assign');
 const acme = d.unassigned.find(t => t.taskId === '101');
 r = api('assign', { token: T, account: acme.account, taskId: acme.taskId, task: acme.task, clientId: acme.clientId, client: acme.client, projectId: acme.projectId, project: acme.project, company: 'Mann Sales', always: true });
 ok(r.ok, 'assign works');
 d = r.data;
-eq([co('Mann Sales').today, co('Mann Sales').overdue, co('Mann Sales').later], [1, 0, 1], 'client 1 tasks now under Mann Sales');
+eq([co('Mann Sales').today, co('Mann Sales').overdue, co('Mann Sales').later], [1, 0, 0], 'client 1 tasks now under Mann Sales');
 ok(d.unassigned.some(t => t.taskId === '102'), 'other client (id 2) with the same name still unmatched');
 const shul = d.unassigned.find(t => t.taskId === '202');
 r = api('assign', { token: T, account: shul.account, taskId: shul.taskId, task: shul.task, company: 'Shul', always: false });
