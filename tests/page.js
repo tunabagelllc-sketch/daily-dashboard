@@ -1,0 +1,88 @@
+// Runs the website (index.html) in jsdom against the real server code in the fake Apps Script.
+const { JSDOM } = require('jsdom');
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const { makeEnv } = require('./mock');
+let pass = 0;
+function ok(c, m) { assert.ok(c, m); pass++; console.log('  ok -', m); }
+
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const A = (p, w) => ({
+  me: { users: [{ id: 7, name: 'Yanky Perl' }] }, company: { company: { name: 'Mann Sales' } },
+  tasks: { tasks: [{ id: 1, name: 'Proofs <b>x</b>', project_id: 11, users: [7], due_date: today }, { id: 2, name: 'Layout', project_id: 12, users: [7], due_date: '2026-01-02' }] },
+  projects: { projects: [{ id: 11, name: 'Campaign', client_id: 1 }, { id: 12, name: 'Issue', client_id: 2 }] },
+  clients: { clients: [{ id: 1, name: 'Acme Dental' }, { id: 2, name: 'Fleishigs' }] }
+}[p] || {});
+const env = makeEnv({ paymo: { accounts: { 'KEY-AAAAAAAAAA': A } }, srcDir: path.join(__dirname, '..') });
+const C = env.ctx;
+const fresh = () => vm.runInContext('delete App', C);
+const api = (a, args) => { fresh(); return C.api(a, args); };
+C.setup();
+api('requestPin', { email: 'tunabagelllc@gmail.com' });
+const pin = env.mails[env.mails.length - 1].subject.match(/(\d{6})/)[1];
+const T = api('verifyPin', { email: 'tunabagelllc@gmail.com', pin }).data.token;
+api('saveKey', { token: T, slot: 1, key: 'KEY-AAAAAAAAAA' });
+fresh(); C.doPost({ postData: { contents: JSON.stringify({ secret: env.props.REPORT_SECRET, email: 'yanky@mannsales.co', unread: 5, inbox: 20, company: 'Mann Sales' }) } });
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.com/' });
+const w = dom.window;
+w.localStorage.setItem('dd_token', T);
+w.google = { script: { run: (function mk(s, f) {
+  return { withSuccessHandler: h => mk(h, f), withFailureHandler: h => mk(s, h),
+    api: (a, args) => setTimeout(() => { try { s(JSON.parse(JSON.stringify(api(a, args)))); } catch (e) { (f || console.error)(e); } }, 0) };
+})() } };
+w.scrollTo = () => {};
+const errors = [];
+w.addEventListener('error', e => errors.push(e.message));
+html.replace(/<script>([\s\S]*?)<\/script>/g, (m, code) => { w.eval(code); return ''; });
+const wait = (ms) => new Promise(r => setTimeout(r, ms || 30));
+const $ = s => w.document.querySelector(s), $$ = s => Array.from(w.document.querySelectorAll(s));
+const text = () => w.document.getElementById('app').textContent;
+
+(async () => {
+  await wait(80);
+  console.log('home');
+  ok(/Tasks due today/.test(text()) && $$('.tile').length === 5, 'five tiles');
+  ok($$('.co').length === 6, 'six company cards');
+  ok(/Needs a company/.test(text()) && $$('[data-assign]').length === 1, 'one task needs a company');
+  ok(!/<b>/.test(text()) || $$('b').every(b => b.textContent !== 'x'), 'task names are escaped');
+  ok(/Proofs <b>x<\/b>/.test(text()), 'escaped name shown as text');
+  const fl = $$('.co').find(c => /Fleishigs/.test(c.textContent));
+  ok(/1\s*Overdue/.test(fl.textContent.replace(/\s+/g, ' ')), 'Fleishigs card shows its overdue task');
+  const ms = $$('.co').find(c => /Mann Sales/.test(c.textContent));
+  ok(/yanky@mannsales\.co/.test(ms.textContent) && /5 unread/.test(ms.textContent), 'Mann Sales card shows its inbox');
+  ok(/Add a Muse AI link/.test(ms.textContent), 'admin sees "Add a Muse AI link"');
+  ok(!/undefined|NaN|\[object/.test(text()), 'no undefined/NaN on home');
+
+  console.log('assign');
+  $('#as-0').value = 'Mann Sales';
+  $('[data-assign="0"]').click();
+  await wait(60);
+  ok(!$('[data-assign]') && /Everything from Acme Dental now goes to Mann Sales/.test(text()), 'assigned, section gone');
+  const ms2 = $$('.co').find(c => /Mann Sales/.test(c.textContent));
+  ok(/1\s*Due today/.test(ms2.textContent.replace(/\s+/g, ' ')), 'Mann Sales now has the task');
+
+  console.log('settings');
+  $$('[data-go="settings"]')[0].click();
+  await wait(80);
+  ok(/Paymo accounts/.test(text()) && /Mann Sales/.test(text()), 'settings shows the connected account');
+  ok($$('[data-cf="name"]').length === 6, 'six companies to edit');
+  $('#cm-0').value = 'https://muse.example/c/1';
+  $('#b-coadd').click(); await wait(10);
+  ok($$('[data-cf="name"]').length === 7 && $('#cm-0').value === 'https://muse.example/c/1', 'add a row keeps typed values');
+  $('#cn-6').value = 'Dealership';
+  $('#f-co').dispatchEvent(new w.Event('submit', { cancelable: true }));
+  await wait(80);
+  ok(/Companies saved/.test(text()) && $$('[data-cf="name"]').length === 7, 'companies saved');
+  ok(/yanky@mannsales\.co/.test(text()), 'gmail account listed');
+  $('#b-rep').click(); await wait(60);
+  ok(/Copying was blocked|copied/.test(text()), 'reporter copy gives feedback');
+  $$('[data-sub="users"]')[0].click(); await wait(60);
+  ok(/People who can log in/.test(text()), 'users page');
+  $$('[data-go="home"]')[0].click(); await wait(80);
+  const ms3 = $$('.co').find(c => /Mann Sales/.test(c.textContent));
+  ok(ms3.querySelector('a.muse').getAttribute('href') === 'https://muse.example/c/1', 'Muse button opens the saved link');
+  ok($$('.co').length === 7, 'new company card shows');
+  ok(!errors.length, 'no page errors ' + errors.join(';'));
+  console.log('\n' + pass + ' passed'); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

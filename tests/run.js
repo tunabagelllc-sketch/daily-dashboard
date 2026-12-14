@@ -1,0 +1,150 @@
+const { makeEnv } = require('./mock');
+const assert = require('assert');
+const vm = require('vm');
+let pass = 0;
+function ok(cond, msg) { assert.ok(cond, msg); pass++; console.log('  ok -', msg); }
+function eq(a, b, msg) { assert.strictEqual(JSON.stringify(a), JSON.stringify(b), msg + ' (got ' + JSON.stringify(a) + ')'); pass++; console.log('  ok -', msg); }
+
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+function addDays(n) { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
+// Paymo account A (Mann Sales' Paymo): me = 7
+const A = (path, where) => {
+  if (path === 'me') return { users: [{ id: 7, name: 'Yanky Perl' }] };
+  if (path === 'company') return { company: { name: 'Mann Sales' } };
+  if (path === 'tasks') return { tasks: [
+    { id: 101, name: 'Approve ad proofs', project_id: 11, users: [7], due_date: today, complete: false },
+    { id: 102, name: 'Send invoice', project_id: 12, users: [7, 9], due_date: addDays(-4), complete: false },
+    { id: 103, name: 'Not mine', project_id: 11, users: [9], due_date: today, complete: false },
+    { id: 104, name: 'Fleishigs layout', project_id: 13, users: [7], due_date: addDays(-1), complete: false },
+    { id: 105, name: 'Later thing', project_id: 11, users: [7], due_date: addDays(5), complete: false },
+    { id: 106, name: 'Internal cleanup', project_id: 14, users: [7], due_date: null, complete: false },
+    { id: 107, name: 'Done already', project_id: 11, users: [7], due_date: today, complete: true }
+  ] };
+  if (path === 'projects') return { projects: [
+    { id: 11, name: 'Holiday campaign', client_id: 1 }, { id: 12, name: 'Website', client_id: 2 },
+    { id: 13, name: 'Winter issue', client_id: 3 }, { id: 14, name: 'Office', client_id: null }
+  ] };
+  if (path === 'clients') return { clients: [{ id: 1, name: 'Acme Dental' }, { id: 2, name: 'Acme Dental' }, { id: 3, name: 'Fleishigs Magazine' }] };
+  return {};
+};
+// Paymo account B: me = 3; refuses the "users in" filter, so the fallback runs
+const B = (path, where) => {
+  if (path === 'me') return { users: [{ id: 3, name: 'Yanky' }] };
+  if (path === 'company') return { company: { name: 'Tuna Bagel LLC' } };
+  if (path === 'tasks') { if (/users in/.test(where)) return { __status: 400 }; return { tasks: [
+    { id: 201, name: 'Bonus receipts review', project_id: 21, users: [3], due_date: today, complete: false },
+    { id: 202, name: 'Shul newsletter', project_id: 22, users: [3], due_date: addDays(-2), complete: false },
+    { id: 203, name: 'Someone else', project_id: 21, users: [4], due_date: today, complete: false }
+  ] }; }
+  if (path === 'projects') return { projects: [{ id: 21, name: 'Bonus app', client_id: 5 }, { id: 22, name: 'Newsletter', client_id: 6 }] };
+  if (path === 'clients') return { clients: [{ id: 5, name: 'Bonus Coupons' }, { id: 6, name: 'Hechel Melech' }] };
+  return {};
+};
+
+const env = makeEnv({ paymo: { accounts: { 'KEY-AAAAAAAAAA': A, 'KEY-BBBBBBBBBB': B } }, srcDir: require('path').join(__dirname, '..') });
+const C = env.ctx;
+const fresh = () => { vm.runInContext('delete App', C); };
+const api = (a, args) => { fresh(); return C.api(a, args); };
+
+console.log('setup');
+ok(/Setup done/.test(C.setup()), 'setup runs');
+ok(env.triggers.length === 1 && env.triggers[0].n === 15 && env.triggers[0].getHandlerFunction() === 'syncAll', 'one 15-minute syncAll trigger');
+C.setup();
+ok(env.triggers.length === 1, 're-running setup keeps one trigger');
+eq(env.sheets['Companies'].slice(1).map(r => r[0]), ['Mann Sales', 'Fleishigs', 'Bonus', 'Show and Sell', 'Shul', 'Tuna Bagel'], 'six companies seeded');
+ok(env.props.REPORT_SECRET && env.props.REPORT_SECRET.length === 40, 'report secret made');
+
+console.log('login');
+ok(api('dashboard', {}).auth === true, 'no token -> must log in');
+api('requestPin', { email: 'tunabagelllc@gmail.com' });
+const pin = env.mails[env.mails.length - 1].subject.match(/(\d{6})/)[1];
+ok(/Daily Dashboard PIN/.test(env.mails[env.mails.length - 1].subject), 'PIN email is branded');
+let r = api('verifyPin', { email: 'tunabagelllc@gmail.com', pin });
+ok(r.ok && r.data.me.role === 'admin', 'logs in as admin');
+const T = r.data.token;
+
+console.log('dashboard before Paymo');
+r = api('dashboard', { token: T });
+ok(r.ok && r.data.connected === 0 && r.data.companies.length === 6, 'empty dashboard works');
+
+console.log('Paymo keys');
+r = api('saveKey', { token: T, slot: 1, key: 'KEY-WRONG-123' });
+ok(!r.ok && /did not accept/.test(r.error), 'bad key refused');
+r = api('saveKey', { token: T, slot: 1, key: 'KEY-AAAAAAAAAA' });
+ok(r.ok && r.data.slots[0].connected && r.data.slots[0].name === 'Mann Sales' && r.data.slots[0].count === 5, 'account 1 connected, 5 open tasks of mine');
+ok(r.data.slots[0].key === '••••AAAA', 'key is masked');
+r = api('saveKey', { token: T, slot: 2, key: 'KEY-AAAAAAAAAA' });
+ok(!r.ok && /already used/.test(r.error), 'same key twice refused');
+r = api('saveKey', { token: T, slot: 2, key: 'KEY-BBBBBBBBBB' });
+ok(r.ok && r.data.slots[1].count === 2 && !r.data.slots[1].error, 'account 2 connected using the fallback filter');
+
+console.log('numbers');
+r = api('dashboard', { token: T }); let d = r.data;
+eq([d.totals.today, d.totals.overdue], [2, 3], 'due today 2, overdue 3');
+eq(d.totals.oldestLate, 4, 'oldest is 4 days late');
+const co = n => d.companies.find(c => c.name === n);
+eq([co('Fleishigs').overdue, co('Fleishigs').accounts], [1, ['Mann Sales']], 'Fleishigs matched by client name');
+eq([co('Bonus').today, co('Bonus').accounts], [1, ['Tuna Bagel LLC']], 'Bonus matched by client name from account 2');
+eq(d.unassigned.map(t => t.taskId), ['101', '105', '102', '202', '106'], 'unmatched tasks listed (Office has no client; Acme; Hechel Melech)');
+ok(d.tasks[0].taskId === '102' && d.tasks[0].late === 4, 'task list starts with the oldest late task');
+ok(d.tasks.every(t => t.taskId !== '103' && t.taskId !== '107' && t.taskId !== '105'), 'not mine, done and later tasks left out of the list');
+
+console.log('assign');
+const acme = d.unassigned.find(t => t.taskId === '101');
+r = api('assign', { token: T, account: acme.account, taskId: acme.taskId, task: acme.task, clientId: acme.clientId, client: acme.client, projectId: acme.projectId, project: acme.project, company: 'Mann Sales', always: true });
+ok(r.ok, 'assign works');
+d = r.data;
+eq([co('Mann Sales').today, co('Mann Sales').overdue, co('Mann Sales').later], [1, 0, 1], 'client 1 tasks now under Mann Sales');
+ok(d.unassigned.some(t => t.taskId === '102'), 'other client (id 2) with the same name still unmatched');
+const shul = d.unassigned.find(t => t.taskId === '202');
+r = api('assign', { token: T, account: shul.account, taskId: shul.taskId, task: shul.task, company: 'Shul', always: false });
+d = r.data;
+eq(co('Shul').overdue, 1, 'one-off task assignment');
+r = api('assign', { token: T, account: '1', taskId: '102', company: 'Nope', always: false });
+ok(!r.ok && /Pick a company/.test(r.error), 'unknown company refused');
+fresh(); C.syncAll();
+r = api('dashboard', { token: T }); d = r.data;
+eq([co('Mann Sales').today, co('Shul').overdue], [1, 1], 'rules survive a sync');
+eq(env.sheets['History'].length, 2, 'one history row for today');
+
+console.log('gmail reports');
+const post = body => { fresh(); return JSON.parse(C.doPost({ postData: { contents: JSON.stringify(body) } }).text); };
+ok(post({ secret: 'nope', email: 'a@b.co', unread: 3, inbox: 9 }).ok === false, 'wrong secret refused');
+ok(post({ secret: env.props.REPORT_SECRET, email: 'Yanky@MannSales.co', unread: 14, inbox: 31, company: 'Mann Sales' }).ok, 'report accepted');
+ok(post({ secret: env.props.REPORT_SECRET, email: 'yanky@mannsales.co', unread: 12, inbox: 30 }).ok, 'second report updates the same row');
+ok(post({ secret: env.props.REPORT_SECRET, email: 'me@gmail.com', unread: 2, inbox: 5 }).ok, 'another inbox');
+r = api('dashboard', { token: T }); d = r.data;
+eq([co('Mann Sales').inboxes.length, co('Mann Sales').inboxes[0].unread, d.looseInboxes.length], [1, 12, 1], 'inbox under its company, one loose');
+eq([d.totals.unread, d.totals.inbox], [14, 35], 'email totals');
+r = api('setInbox', { token: T, email: 'me@gmail.com', company: 'Tuna Bagel' });
+ok(r.ok, 'link inbox to a company');
+r = api('dashboard', { token: T }); d = r.data;
+eq([co('Tuna Bagel').inboxes.length, d.looseInboxes.length], [1, 0], 'inbox moved');
+
+console.log('companies');
+r = api('getSettings', { token: T });
+const list = r.data.companies.map(c => ({ name: c.name, subtitle: c.subtitle, muse: c.muse, was: c.name }));
+list[0].name = 'Mann Sales Agency'; list[0].muse = 'https://muse.example/chat/1';
+r = api('saveCompanies', { token: T, list });
+ok(r.ok && r.data.companies[0].name === 'Mann Sales Agency', 'rename saved');
+ok(r.data.rules.some(x => x.company === 'Mann Sales Agency') && r.data.inboxes.find(b => b.email === 'yanky@mannsales.co').company === 'Mann Sales Agency', 'rules and inboxes follow the rename');
+r = api('dashboard', { token: T }); d = r.data;
+eq([co('Mann Sales Agency').today, co('Mann Sales Agency').muse], [1, 'https://muse.example/chat/1'], 'renamed card keeps tasks and has the Muse link');
+list[1].muse = 'javascript:alert(1)';
+r = api('saveCompanies', { token: T, list });
+ok(!r.ok && /must start with https/.test(r.error), 'unsafe link refused');
+
+console.log('reporter + pages');
+r = api('reporterCode', { token: T });
+ok(r.ok && r.data.indexOf("var HUB_URL = 'https://script.google.com/macros/s/TEST/exec';") >= 0 && r.data.indexOf(env.props.REPORT_SECRET) >= 0, 'reporter code filled in');
+fresh(); ok(/Daily Dashboard/.test(C.doGet({}).html), 'page served');
+r = api('removeKey', { token: T, slot: 2 });
+ok(r.ok && !r.data.slots[1].connected, 'disconnect account 2');
+r = api('dashboard', { token: T });
+ok(r.data.tasks.every(t => t.account === '1'), 'its tasks are gone');
+r = api('dashboard', { token: 'x'.repeat(50) });
+ok(r.auth, 'bad token refused');
+ok(!/Error|failed/i.test(env.sheets['Log'].slice(1).map(x => x[1]).join(' ').replace(/Paymo \d connected/g, '')), 'no errors logged');
+
+console.log('\n' + pass + ' passed');

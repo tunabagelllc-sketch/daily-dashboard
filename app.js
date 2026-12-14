@@ -1,0 +1,835 @@
+/**
+ * Daily Dashboard - server code. Loaded at run time by loader.gs (pasted once into Apps Script).
+ * Shows, for every company: open Paymo tasks assigned to you (due today / overdue) from two Paymo accounts,
+ * unread and inbox counts from every Gmail account, and a link to that company's Muse AI chat.
+ *
+ * Gmail counts arrive from reporter.gs, a small script pasted into each Gmail account, which posts
+ * its counts to this web app every 15 minutes with a shared secret.
+ *
+ * Tabs (created by setup): Companies, Tasks, Rules, Inboxes, History, Users, Sessions, Login log, Settings, Log
+ */
+var App = (function () {
+  'use strict';
+
+  // ---------- constants ----------
+  var NAME = 'Daily Dashboard';
+  var TZ = 'America/New_York';
+  var PAYMO = 'https://app.paymoapp.com/api/';
+  var SESSION_DAYS = 90, PIN_MINUTES = 10, PIN_TRIES = 5, PINS_PER_HOUR = 5;
+  var DAY = 86400000;
+  var SLOTS = [1, 2];                     // two Paymo accounts
+  var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
+
+  var VERSION = '1.0';
+  var UPDATES = [
+    ['1.0', 'Dec 14, 2026', 'First version: open Paymo tasks from 2 accounts, Gmail counts from every account, sorted by company, with Muse AI links.']
+  ];
+
+  var COMPANIES = [
+    ['Mann Sales', ''], ['Fleishigs', ''], ['Bonus', ''], ['Show and Sell', ''], ['Shul', 'Hechel Melech Dinev'], ['Tuna Bagel', '']
+  ];
+
+  var T = {
+    'Companies': ['Name', 'Subtitle', 'Muse link', 'Order'],
+    'Tasks': ['Account', 'Task ID', 'Task', 'Project ID', 'Project', 'Client ID', 'Client', 'Due', 'Company', 'Matched by'],
+    'Rules': ['Account', 'Key', 'Name', 'Company', 'Set by', 'Set at'],
+    'Inboxes': ['Email', 'Company', 'Unread', 'Inbox', 'Checked', 'Note'],
+    'History': ['Date', 'Due today', 'Overdue', 'Needs a company', 'Unread', 'Inbox'],
+    'Users': ['Email', 'Name', 'Role', 'Status', 'Last login', 'Requested at', 'Approved by'],
+    'Sessions': ['Token hash', 'Email', 'Created', 'Last seen', 'Expires', 'Device'],
+    'Login log': ['Time', 'Email', 'Event', 'Device'],
+    'Settings': ['Setting', 'Value', 'What it means'],
+    'Log': ['Time', 'Message']
+  };
+  var SETTINGS = [];
+
+  // ---------- sheet helpers ----------
+  function ss_() {
+    var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID');
+    return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActive();
+  }
+
+  function sheet_(name) {
+    var ss = ss_(), sh = ss.getSheetByName(name), h = T[name];
+    if (!sh) sh = ss.insertSheet(name);
+    var lastCol = sh.getLastColumn();
+    var cur = lastCol ? sh.getRange(1, 1, 1, lastCol).getValues()[0].slice(0, h.length) : [];
+    if (cur.join('|') !== h.join('|')) {
+      if (sh.getLastRow() <= 1) {
+        sh.clear();
+        sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold');
+        sh.setFrozenRows(1);
+      } else if (cur.length < h.length && cur.join('|') === h.slice(0, cur.length).join('|')) {
+        sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold');   // new columns added at the end
+      }
+    }
+    return sh;
+  }
+
+  function read_(name) {
+    var sh = sheet_(name), h = T[name], n = sh.getLastRow() - 1;
+    var vals = n > 0 ? sh.getRange(2, 1, n, h.length).getValues() : [];
+    return {
+      sh: sh, h: h,
+      rows: vals.map(function (r, i) {
+        var o = { _row: i + 2 };
+        h.forEach(function (k, j) { o[k] = r[j]; });
+        return o;
+      })
+    };
+  }
+
+  function rowOf_(h, o) { return h.map(function (k) { return o[k] === undefined || o[k] === null ? '' : o[k]; }); }
+  function write_(t, o) { t.sh.getRange(o._row, 1, 1, t.h.length).setValues([rowOf_(t.h, o)]); }
+  function append_(name, o) { var sh = sheet_(name); sh.appendRow(rowOf_(T[name], o)); }
+  function deleteRows_(t, list) {
+    list.map(function (o) { return o._row; }).sort(function (a, b) { return b - a; })
+      .forEach(function (r) { t.sh.deleteRow(r); });
+  }
+  function trim_(name, max) {
+    var sh = sheet_(name), extra = sh.getLastRow() - 1 - max;
+    if (extra > 0) sh.deleteRows(2, extra);
+  }
+  /** Replace everything under the header row with these objects (one write). */
+  function replace_(name, list) {
+    var sh = sheet_(name), h = T[name], old = sh.getLastRow() - 1;
+    if (old > 0) sh.getRange(2, 1, old, h.length).clearContent();
+    if (list.length) sh.getRange(2, 1, list.length, h.length).setValues(list.map(function (o) { return rowOf_(h, o); }));
+  }
+
+  // ---------- small utils ----------
+  function norm_(e) { return String(e || '').trim().toLowerCase(); }
+  function validEmail_(e) { return e.length < 200 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[a-z]{2,}$/i.test(e); }
+  function clean_(s, max) {                       // user text -> safe cell text
+    s = String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max || 120);
+    return /^[=+\-@]/.test(s) ? "'" + s : s;
+  }
+  function hash_(s) {
+    return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8));
+  }
+  function fmt_(d) {
+    if (!d) return '';
+    d = d instanceof Date ? d : new Date(d);
+    if (isNaN(d.getTime())) return '';
+    return Utilities.formatDate(d, TZ, 'MMM d, yyyy h:mm a');
+  }
+  /** Any date-ish cell -> 'yyyy-MM-dd' ('' if empty). Sheets turns typed dates into Date objects. */
+  function dstr_(v) {
+    if (v === '' || v === null || v === undefined) return '';
+    if (v instanceof Date) return isNaN(v.getTime()) ? '' : Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+    var s = String(v).trim();
+    return /^\d{4}-\d{2}(-\d{2})?/.test(s) ? s.slice(0, 10) : '';
+  }
+  function mstr_(v) { return dstr_(v).slice(0, 7); }
+  function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+  function bool_(v) { return v === true || String(v).toUpperCase() === 'TRUE'; }
+  function n_(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
+  function money_(n) { return Math.round(n_(n) * 100) / 100; }
+  function num_(v) {                              // Paymo "not set" -> null
+    if (v === null || v === undefined || v === '') return null;
+    var n = Number(v);
+    return isNaN(n) ? null : n;
+  }
+  function cache_() { return CacheService.getScriptCache(); }
+  function props_() { return PropertiesService.getScriptProperties(); }
+  function appUrl_() {
+    var u = props_().getProperty('SITE_URL');
+    if (u) return u;
+    try { return ScriptApp.getService().getUrl() || ''; } catch (e) { return ''; }
+  }
+  function withLock_(fn) {
+    var lock = LockService.getScriptLock();
+    lock.waitLock(30000);
+    try { return fn(); } finally { lock.releaseLock(); }
+  }
+  function securePin_() {
+    var b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Date.now());
+    var n = (((b[0] & 255) << 16) | ((b[1] & 255) << 8) | (b[2] & 255)) % 1000000;
+    return ('000000' + n).slice(-6);
+  }
+  function addMonths_(ymd, k) {                   // '2026-01-31' + 1 -> '2026-02-28'
+    var y = Number(ymd.slice(0, 4)), m = Number(ymd.slice(5, 7)) - 1 + k, d = Number(ymd.slice(8, 10));
+    y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+    var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + Math.min(d, last)).slice(-2);
+  }
+  function monthList_(first, n) {
+    var out = [];
+    for (var i = 0; i < n; i++) out.push(addMonths_(first + '-01', i).slice(0, 7));
+    return out;
+  }
+
+  function logError(msg) {
+    try { append_('Log', { 'Time': new Date(), 'Message': String(msg).slice(0, 1000) }); trim_('Log', 500); } catch (e) {}
+  }
+  function logLogin_(email, event, device) {
+    append_('Login log', { 'Time': new Date(), 'Email': email, 'Event': event, 'Device': clean_(device, 120) });
+    trim_('Login log', 3000);
+  }
+  function mail_(to, subject, body) {
+    if (!to || (Array.isArray(to) && !to.length)) return;
+    MailApp.sendEmail({ to: Array.isArray(to) ? to.join(',') : to, subject: subject, body: body, name: NAME });
+  }
+
+  // ---------- users & sessions ----------
+  function findUser_(email) {
+    var t = read_('Users'), u = null;
+    t.rows.forEach(function (r) { if (norm_(r.Email) === email) u = r; });
+    return { t: t, u: u };
+  }
+  function adminEmails_() {
+    return read_('Users').rows.filter(function (r) { return r.Role === 'admin' && r.Status === 'approved'; })
+      .map(function (r) { return norm_(r.Email); });
+  }
+  function me_(u) { return { email: norm_(u.Email), name: String(u.Name || ''), role: u.Role, version: VERSION }; }
+  function version() { return { version: VERSION, updates: UPDATES }; }
+
+  function authErr_() { return new Error('AUTH: Please log in again.'); }
+
+  function auth_(token, needAdmin) {
+    if (!token || String(token).length < 40) throw authErr_();
+    var h = hash_(String(token)), key = 'ses:' + h, email = cache_().get(key);
+    if (!email) {
+      var t = read_('Sessions'), s = null;
+      t.rows.forEach(function (r) { if (r['Token hash'] === h) s = r; });
+      if (!s || new Date(s.Expires).getTime() < Date.now()) throw authErr_();
+      email = norm_(s.Email);
+      s['Last seen'] = new Date();
+      s.Expires = new Date(Date.now() + SESSION_DAYS * DAY);       // stays logged in while used
+      write_(t, s);
+      cache_().put(key, email, 1800);
+    }
+    var u = findUser_(email).u;
+    if (!u || u.Status !== 'approved') { cache_().remove(key); throw authErr_(); }
+    if (needAdmin && u.Role !== 'admin') throw new Error('Only admins can do that.');
+    return u;
+  }
+
+  function revokeSessions_(email) {
+    var t = read_('Sessions');
+    var mine = t.rows.filter(function (r) { return norm_(r.Email) === email; });
+    mine.forEach(function (r) { cache_().remove('ses:' + r['Token hash']); });
+    deleteRows_(t, mine);
+    return mine.length;
+  }
+
+  function requestPin(a) {
+    var email = norm_(a.email);
+    if (!validEmail_(email)) throw new Error('Enter a valid email address.');
+    return withLock_(function () {
+      var f = findUser_(email), u = f.u;
+      if (!u) {
+        var name = clean_(a.name, 80);
+        append_('Users', { 'Email': email, 'Name': name, 'Role': 'user', 'Status': 'pending', 'Requested at': new Date() });
+        logLogin_(email, 'Requested access', a.device);
+        mail_(adminEmails_(), NAME + ': ' + (name || email) + ' asked for access',
+          (name ? name + '\n' : '') + email + ' asked to use ' + NAME + '.\n\nApprove or block them on the Users page:\n' + appUrl_());
+        return { state: 'pending' };
+      }
+      if (u.Status === 'blocked') return { state: 'blocked' };
+      if (u.Status !== 'approved') return { state: 'pending' };
+
+      var c = cache_();
+      if (c.get('pinrl:' + email)) throw new Error('A PIN was just sent. Check your email, or wait a minute to ask for another.');
+      var hr = Number(c.get('pinhr:' + email) || 0);
+      if (hr >= PINS_PER_HOUR) throw new Error('Too many PINs asked for. Try again in an hour.');
+      var pin = securePin_();
+      c.put('pin:' + email, JSON.stringify({ h: hash_(pin + '|' + email), tries: 0 }), PIN_MINUTES * 60);
+      c.put('pinrl:' + email, '1', 60);
+      c.put('pinhr:' + email, String(hr + 1), 3600);
+      mail_(email, 'Your ' + NAME + ' PIN: ' + pin,
+        'Your ' + NAME + ' PIN is ' + pin + '\n\nIt works for ' + PIN_MINUTES + ' minutes. If you did not ask for it, you can ignore this email.');
+      logLogin_(email, 'PIN sent', a.device);
+      return { state: 'sent' };
+    });
+  }
+
+  function verifyPin(a) {
+    var email = norm_(a.email), pin = String(a.pin || '').replace(/\D/g, '');
+    return withLock_(function () {
+      var c = cache_(), key = 'pin:' + email, raw = c.get(key);
+      if (!raw) throw new Error('That PIN has expired. Ask for a new one.');
+      var p = JSON.parse(raw);
+      if (hash_(pin + '|' + email) !== p.h) {
+        p.tries++;
+        logLogin_(email, 'Wrong PIN', a.device);
+        if (p.tries >= PIN_TRIES) { c.remove(key); throw new Error('Too many wrong tries. Ask for a new PIN.'); }
+        c.put(key, JSON.stringify(p), PIN_MINUTES * 60);
+        throw new Error('Wrong PIN. ' + (PIN_TRIES - p.tries) + ' tries left.');
+      }
+      c.remove(key);
+      var f = findUser_(email);
+      if (!f.u || f.u.Status !== 'approved') throw new Error('Your access is not approved.');
+      var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+      var now = new Date();
+      append_('Sessions', { 'Token hash': hash_(token), 'Email': email, 'Created': now, 'Last seen': now,
+                            'Expires': new Date(now.getTime() + SESSION_DAYS * DAY), 'Device': clean_(a.device, 120) });
+      f.u['Last login'] = now;
+      write_(f.t, f.u);
+      logLogin_(email, 'Logged in', a.device);
+      return { token: token, me: me_(f.u) };
+    });
+  }
+
+  function logout(a) {
+    var h = hash_(String(a.token)), t = read_('Sessions');
+    var mine = t.rows.filter(function (r) { return r['Token hash'] === h; });
+    cache_().remove('ses:' + h);
+    deleteRows_(t, mine);
+    return true;
+  }
+
+  function whoami(a, u) { return me_(u); }
+
+  // ---------- users (admin) ----------
+  function listUsers() {
+    var counts = {};
+    read_('Sessions').rows.forEach(function (r) {
+      if (new Date(r.Expires).getTime() > Date.now()) counts[norm_(r.Email)] = (counts[norm_(r.Email)] || 0) + 1;
+    });
+    var order = { pending: 0, approved: 1, blocked: 2 };
+    return read_('Users').rows.map(function (r) {
+      var e = norm_(r.Email);
+      return { email: e, name: String(r.Name || ''), role: r.Role || 'user', status: r.Status || 'pending',
+               lastLogin: fmt_(r['Last login']), requested: fmt_(r['Requested at']),
+               approvedBy: String(r['Approved by'] || ''), devices: counts[e] || 0 };
+    }).sort(function (a, b) { return (order[a.status] - order[b.status]) || a.email.localeCompare(b.email); });
+  }
+
+  function welcome_(email) {
+    mail_(email, 'You now have access to ' + NAME,
+      'You can sign in to ' + NAME + ' here:\n' + appUrl_() + '\n\nSign in with this email address. A PIN will be emailed to you.');
+  }
+
+  function addUser(a, me) {
+    var email = norm_(a.email);
+    if (!validEmail_(email)) throw new Error('Enter a valid email address.');
+    var role = a.role === 'admin' ? 'admin' : 'user';
+    withLock_(function () {
+      var f = findUser_(email);
+      if (f.u) throw new Error('That email is already on the list.');
+      append_('Users', { 'Email': email, 'Name': clean_(a.name, 80), 'Role': role, 'Status': 'approved',
+                         'Requested at': new Date(), 'Approved by': norm_(me.Email) });
+    });
+    if (a.notify) welcome_(email);
+    return listUsers();
+  }
+
+  function setUser(a, me) {
+    var email = norm_(a.email), self = email === norm_(me.Email);
+    var f = findUser_(email);
+    if (!f.u) throw new Error('User not found.');
+    var was = f.u.Status;
+    if (a.status) {
+      if (['approved', 'pending', 'blocked'].indexOf(a.status) < 0) throw new Error('Bad status.');
+      if (self && a.status !== 'approved') throw new Error("You can't block yourself.");
+      f.u.Status = a.status;
+      if (a.status === 'approved' && was !== 'approved') f.u['Approved by'] = norm_(me.Email);
+    }
+    if (a.role) {
+      if (['admin', 'user'].indexOf(a.role) < 0) throw new Error('Bad role.');
+      if (self && a.role !== 'admin') throw new Error("You can't remove your own admin rights.");
+      f.u.Role = a.role;
+    }
+    if (a.name !== undefined) f.u.Name = clean_(a.name, 80);
+    write_(f.t, f.u);
+    if (f.u.Status === 'blocked') revokeSessions_(email);
+    if (a.status === 'approved' && was !== 'approved') {
+      welcome_(email);
+      logLogin_(email, 'Approved by ' + norm_(me.Email), '');
+    }
+    if (a.status === 'blocked' && was !== 'blocked') logLogin_(email, 'Blocked by ' + norm_(me.Email), '');
+    return listUsers();
+  }
+
+  function removeUser(a, me) {
+    var email = norm_(a.email);
+    if (email === norm_(me.Email)) throw new Error("You can't remove yourself.");
+    var f = findUser_(email);
+    if (f.u) deleteRows_(f.t, [f.u]);
+    revokeSessions_(email);
+    logLogin_(email, 'Removed by ' + norm_(me.Email), '');
+    return listUsers();
+  }
+
+  function signOutUser(a, me) {
+    var n = revokeSessions_(norm_(a.email));
+    logLogin_(norm_(a.email), 'Signed out of ' + n + ' device(s) by ' + norm_(me.Email), '');
+    return listUsers();
+  }
+
+  function listLoginLog() {
+    var rows = read_('Login log').rows.slice(-300).reverse();
+    return rows.map(function (r) { return { time: fmt_(r.Time), email: String(r.Email || ''), event: String(r.Event || ''), device: String(r.Device || '') }; });
+  }
+
+  /** GET one Paymo list. Waits and retries when Paymo says "too many requests" (429). */
+  function paymoGet_(path, params, key) {
+    var qs = Object.keys(params || {}).map(function (k) { return k + '=' + encodeURIComponent(params[k]); }).join('&');
+    var url = PAYMO + path + (qs ? '?' + qs : '');
+    var opts = { muteHttpExceptions: true,
+                 headers: { Authorization: 'Basic ' + Utilities.base64Encode((key || paymoKey_()) + ':x'), Accept: 'application/json' } };
+    for (var attempt = 0; attempt < 5; attempt++) {
+      var r = UrlFetchApp.fetch(url, opts), code = r.getResponseCode();
+      if (code === 200) return JSON.parse(r.getContentText());
+      if (code === 401 || code === 403) throw new Error('Paymo did not accept the API key (error ' + code + '). Check it on the Settings page.');
+      if (code === 429 || code >= 500) {
+        var hd = (r.getHeaders && r.getHeaders()) || {};
+        var wait = Number(hd['Retry-After'] || hd['retry-after'] || 0) || (code === 429 ? 10 : 3);
+        Utilities.sleep(Math.min(Math.max(wait, 1), 40) * 1000);
+        continue;
+      }
+      throw new Error('Paymo error ' + code + ' on ' + path + ': ' + String(r.getContentText()).slice(0, 200));
+    }
+    throw new Error('Paymo kept refusing (' + path + '). It will try again on the next sync.');
+  }
+  function list_(path, key, params) {
+    var j = paymoGet_(path, params, key), out = j[path.split('/')[0]];
+    return Array.isArray(out) ? out : [];
+  }
+  /** Tries each set of params in turn (narrowest first). Bad-key errors stop right away. */
+  function listTry_(path, key, tries) {
+    var last;
+    for (var i = 0; i < tries.length; i++) {
+      try { return list_(path, key, tries[i]); }
+      catch (e) { if (/API key/.test(e.message)) throw e; last = e; }
+    }
+    throw last;
+  }
+
+  /** Hourly rate for one time entry, following the project's hourly_billing_mode. */
+
+  // ---------- Paymo accounts ----------
+  function paymoKey_() { throw new Error('No Paymo API key given.'); }
+  function keyOf_(slot) { return props_().getProperty('PAYMO_KEY_' + slot) || ''; }
+  function infoOf_(slot) {
+    try { return JSON.parse(props_().getProperty('PAYMO_INFO_' + slot) || '{}'); } catch (e) { return {}; }
+  }
+  function setInfo_(slot, o) { props_().setProperty('PAYMO_INFO_' + slot, JSON.stringify(o)); }
+  function acctName_(slot, info) { info = info || infoOf_(slot); return info.name ? info.name : 'Paymo ' + slot; }
+
+  /** Who the key belongs to, and the Paymo company name. Throws if Paymo refuses the key. */
+  function whoIs_(key) {
+    var me = paymoGet_('me', {}, key);
+    var u = (me.users && me.users[0]) || me.user || {};
+    if (!u.id) throw new Error('Paymo did not say who this API key belongs to.');
+    var name = '';
+    try { var c = paymoGet_('company', {}, key); name = (c.company && c.company.name) || ''; } catch (e) {}
+    return { userId: u.id, userName: u.name || u.email || '', name: name };
+  }
+
+  function words_(s) { return ' ' + String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' '; }
+
+  /** Rules: "task:ID" beats "project:ID" beats "client:ID", then a client or project whose name contains a company name. */
+  function resolver_() {
+    var rules = {};
+    read_('Rules').rows.forEach(function (r) { rules[String(r.Account) + '|' + r.Key] = String(r.Company || ''); });
+    var names = companies_().map(function (c) { return c.name; });
+    return function (acct, t) {
+      var keys = [['task:' + t.taskId, 'Task'], ['project:' + t.projectId, 'Project'], ['client:' + t.clientId, 'Client']];
+      for (var i = 0; i < keys.length; i++) {
+        var k = acct + '|' + keys[i][0];
+        if (rules[k] && names.indexOf(rules[k]) >= 0) return { company: rules[k], how: keys[i][1] + ' rule' };
+      }
+      var hay = words_(t.client) + ' ' + words_(t.project);
+      for (var j = 0; j < names.length; j++) {
+        var w = words_(names[j]);
+        if (w.trim() && hay.indexOf(w) >= 0) return { company: names[j], how: 'Name' };
+      }
+      return { company: '', how: '' };
+    };
+  }
+
+  /** Open tasks assigned to this key's user, with project and client names. */
+  function pullSlot_(slot) {
+    var key = keyOf_(slot);
+    var who = whoIs_(key), uid = Number(who.userId);
+    var tasks = listTry_('tasks', key, [
+      { where: 'complete=false and users in (' + uid + ')' },
+      { where: 'complete=false' }
+    ]);
+    tasks = tasks.filter(function (t) {
+      if (t.complete === true) return false;
+      if (Array.isArray(t.users)) return t.users.map(Number).indexOf(uid) >= 0;
+      return Number(t.user_id) === uid;
+    });
+    var projects = {}, clients = {};
+    list_('projects', key, {}).forEach(function (p) { projects[p.id] = p; });
+    list_('clients', key, {}).forEach(function (c) { clients[c.id] = c; });
+    var out = tasks.map(function (t) {
+      var p = projects[t.project_id] || {}, c = clients[p.client_id] || {};
+      return { taskId: t.id, task: String(t.name || ''), projectId: t.project_id || '', project: String(p.name || ''),
+               clientId: p.client_id || '', client: String(c.name || ''), due: String(t.due_date || '').slice(0, 10) };
+    });
+    return { who: who, tasks: out };
+  }
+
+  // ---------- companies ----------
+  function companies_() {
+    return read_('Companies').rows.map(function (r) {
+      return { name: String(r.Name || '').trim(), subtitle: String(r.Subtitle || ''), muse: String(r['Muse link'] || ''), order: n_(r.Order) };
+    }).filter(function (c) { return c.name; }).sort(function (a, b) { return a.order - b.order; });
+  }
+
+  // ---------- sync ----------
+  function syncAll() {
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(5000)) return 'busy';
+    try { return sync_(); } finally { lock.releaseLock(); }
+  }
+
+  function sync_() {
+    var started = Date.now(), resolve = resolver_(), rows = [], failed = [], errors = [];
+    SLOTS.forEach(function (slot) {
+      var info = infoOf_(slot);
+      if (!keyOf_(slot)) return;
+      var acct = String(slot);
+      try {
+        var got = pullSlot_(slot);
+        got.tasks.forEach(function (t) {
+          var m = resolve(acct, t);
+          rows.push({ 'Account': acct, 'Task ID': t.taskId, 'Task': clean_(t.task, 300), 'Project ID': t.projectId, 'Project': clean_(t.project, 200),
+                      'Client ID': t.clientId, 'Client': clean_(t.client, 200), 'Due': t.due, 'Company': m.company, 'Matched by': m.how });
+        });
+        info.name = got.who.name || info.name || ''; info.userId = got.who.userId; info.userName = got.who.userName;
+        info.error = ''; info.last = Date.now(); info.count = got.tasks.length;
+      } catch (e) {
+        failed.push(acct); info.error = String(e.message || e).slice(0, 300); errors.push(acctName_(slot, info) + ': ' + info.error);
+        logError('Paymo ' + slot + ': ' + info.error);
+      }
+      setInfo_(slot, info);
+    });
+    // keep the last good tasks of an account that failed this time
+    read_('Tasks').rows.forEach(function (r) {
+      if (failed.indexOf(String(r.Account)) >= 0) { var o = {}; T['Tasks'].forEach(function (k) { o[k] = r[k]; }); rows.push(o); }
+    });
+    replace_('Tasks', rows);
+    props_().setProperty('SYNC', JSON.stringify({ last: Date.now(), seconds: Math.round((Date.now() - started) / 100) / 10, errors: errors }));
+    saveHistory_();
+    return errors.length ? 'Done with errors: ' + errors.join('; ') : 'Done';
+  }
+
+  function syncInfo_() {
+    try { return JSON.parse(props_().getProperty('SYNC') || '{}'); } catch (e) { return {}; }
+  }
+
+  // ---------- numbers ----------
+  function bucket_(due, today) { if (!due) return 'none'; return due < today ? 'overdue' : due === today ? 'today' : 'later'; }
+  function daysLate_(due, today) { return Math.round((Date.parse(today) - Date.parse(due)) / DAY); }
+
+  function inboxes_() {
+    return read_('Inboxes').rows.map(function (r) {
+      var checked = r.Checked instanceof Date ? r.Checked.getTime() : (r.Checked ? new Date(r.Checked).getTime() : 0);
+      return { email: norm_(r.Email), company: String(r.Company || ''), unread: n_(r.Unread), inbox: n_(r.Inbox),
+               checked: checked || 0, stale: !checked || Date.now() - checked > STALE_MIN * 60000, note: String(r.Note || '') };
+    }).filter(function (b) { return b.email; });
+  }
+
+  function totals_(tasks, boxes, today) {
+    var t = { today: 0, overdue: 0, unassigned: 0, unread: 0, inbox: 0, oldestLate: 0 };
+    tasks.forEach(function (r) {
+      var b = bucket_(r.due, today);
+      if (b === 'today') t.today++;
+      if (b === 'overdue') { t.overdue++; t.oldestLate = Math.max(t.oldestLate, daysLate_(r.due, today)); }
+      if (!r.company) t.unassigned++;
+    });
+    boxes.forEach(function (b) { t.unread += b.unread; t.inbox += b.inbox; });
+    return t;
+  }
+
+  function taskRows_() {
+    return read_('Tasks').rows.map(function (r) {
+      return { account: String(r.Account), taskId: String(r['Task ID']), task: String(r.Task || ''), projectId: String(r['Project ID'] || ''),
+               project: String(r.Project || ''), clientId: String(r['Client ID'] || ''), client: String(r.Client || ''),
+               due: dstr_(r.Due), company: String(r.Company || ''), how: String(r['Matched by'] || '') };
+    });
+  }
+
+  function saveHistory_() {
+    var today = today_(), t = totals_(taskRows_(), inboxes_(), today);
+    var h = read_('History'), row = null;
+    h.rows.forEach(function (r) { if (dstr_(r.Date) === today) row = r; });
+    var o = { 'Date': today, 'Due today': t.today, 'Overdue': t.overdue, 'Needs a company': t.unassigned, 'Unread': t.unread, 'Inbox': t.inbox };
+    if (row) { o._row = row._row; write_(h, o); } else append_('History', o);
+    trim_('History', 800);
+  }
+
+  // ---------- what the website reads ----------
+  function dashboard(a, u) {
+    var today = today_(), tasks = taskRows_(), boxes = inboxes_(), cos = companies_();
+    var names = {}; SLOTS.forEach(function (s) { names[String(s)] = acctName_(s); });
+    var byCo = {};
+    cos.forEach(function (c) { byCo[c.name] = { name: c.name, subtitle: c.subtitle, muse: c.muse, today: 0, overdue: 0, later: 0, accounts: [], inboxes: [] }; });
+    tasks.forEach(function (r) {
+      var c = byCo[r.company]; if (!c) return;
+      var b = bucket_(r.due, today);
+      if (b === 'today') c.today++; else if (b === 'overdue') c.overdue++; else c.later++;
+      var an = names[r.account] || 'Paymo ' + r.account;
+      if (c.accounts.indexOf(an) < 0) c.accounts.push(an);
+    });
+    var loose = [];
+    boxes.forEach(function (b) {
+      var v = { email: b.email, unread: b.unread, inbox: b.inbox, checked: b.checked, stale: b.stale };
+      if (byCo[b.company]) byCo[b.company].inboxes.push(v); else loose.push(v);
+    });
+    var list = tasks.filter(function (r) { var b = bucket_(r.due, today); return b === 'today' || b === 'overdue'; })
+      .sort(function (x, y) { return x.due < y.due ? -1 : x.due > y.due ? 1 : x.task.localeCompare(y.task); })
+      .map(function (r) {
+        return { account: r.account, accountName: names[r.account] || '', taskId: r.taskId, task: r.task, project: r.project,
+                 client: r.client, company: r.company, due: r.due, late: r.due < today ? daysLate_(r.due, today) : 0 };
+      });
+    var unassigned = tasks.filter(function (r) { return !r.company; })
+      .sort(function (x, y) { return (x.client + x.project).localeCompare(y.client + y.project) || (x.due || '9').localeCompare(y.due || '9'); })
+      .map(function (r) {
+        return { account: r.account, accountName: names[r.account] || '', taskId: r.taskId, task: r.task, project: r.project, projectId: r.projectId,
+                 client: r.client, clientId: r.clientId, due: r.due, late: r.due && r.due < today ? daysLate_(r.due, today) : 0 };
+      });
+    var s = syncInfo_();
+    var connected = SLOTS.filter(function (sl) { return !!keyOf_(sl); }).length;
+    return { today: today, version: VERSION, totals: totals_(tasks, boxes, today), companies: cos.map(function (c) { return byCo[c.name]; }),
+             looseInboxes: loose, tasks: list, unassigned: unassigned, sync: { last: s.last || 0, errors: s.errors || [] },
+             connected: connected, inboxCount: boxes.length };
+  }
+
+  function refresh(a, u) {
+    var s = syncInfo_();
+    if (!s.last || Date.now() - s.last > 60000) syncAll();
+    return dashboard(a, u);
+  }
+
+  /** Put an unmatched task (and, if "always", everything from its client or project) under a company. */
+  function assign(a, me) {
+    var acct = String(a.account || ''), company = String(a.company || '');
+    if (SLOTS.map(String).indexOf(acct) < 0) throw new Error('Bad Paymo account.');
+    if (!companies_().some(function (c) { return c.name === company; })) throw new Error('Pick a company.');
+    var key, name;
+    if (a.always && a.clientId) { key = 'client:' + a.clientId; name = clean_(a.client || 'Client ' + a.clientId, 200); }
+    else if (a.always && a.projectId) { key = 'project:' + a.projectId; name = clean_(a.project || 'Project ' + a.projectId, 200); }
+    else if (a.taskId) { key = 'task:' + a.taskId; name = clean_(a.task || 'Task ' + a.taskId, 200); }
+    else throw new Error('Nothing to assign.');
+    withLock_(function () {
+      var t = read_('Rules'), row = null;
+      t.rows.forEach(function (r) { if (String(r.Account) === acct && r.Key === key) row = r; });
+      var o = { 'Account': acct, 'Key': key, 'Name': name, 'Company': company, 'Set by': norm_(me.Email), 'Set at': new Date() };
+      if (row) { o._row = row._row; write_(t, o); } else append_('Rules', o);
+      rematch_();
+    });
+    return dashboard(a, me);
+  }
+
+  /** Re-run the rules over the saved tasks, without asking Paymo. */
+  function rematch_() {
+    var resolve = resolver_(), t = read_('Tasks');
+    var vals = t.rows.map(function (r) {
+      var m = resolve(String(r.Account), { taskId: r['Task ID'], projectId: r['Project ID'], clientId: r['Client ID'], client: r.Client, project: r.Project });
+      r.Company = m.company; r['Matched by'] = m.how;
+      return rowOf_(t.h, r);
+    });
+    if (vals.length) t.sh.getRange(2, 1, vals.length, t.h.length).setValues(vals);
+  }
+
+  // ---------- Gmail reports (POST from reporter.gs) ----------
+  function doPost(e) {
+    var out = { ok: false };
+    try {
+      var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+      var secret = props_().getProperty('REPORT_SECRET');
+      if (!secret || String(b.secret || '') !== secret) throw new Error('Wrong secret.');
+      var email = norm_(b.email);
+      if (!validEmail_(email)) throw new Error('Bad email.');
+      var hint = String(b.company || '').trim();
+      withLock_(function () {
+        var t = read_('Inboxes'), row = null;
+        t.rows.forEach(function (r) { if (norm_(r.Email) === email) row = r; });
+        var company = row ? String(row.Company || '') : '';
+        if (!company && hint && companies_().some(function (c) { return c.name === hint; })) company = hint;
+        var o = { 'Email': email, 'Company': company, 'Unread': Math.max(0, Math.round(n_(b.unread))), 'Inbox': Math.max(0, Math.round(n_(b.inbox))),
+                  'Checked': new Date(), 'Note': clean_(b.note || '', 200) };
+        if (row) { o._row = row._row; write_(t, o); } else append_('Inboxes', o);
+      });
+      out = { ok: true };
+    } catch (err) {
+      out = { ok: false, error: String(err.message || err) };
+    }
+    return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  // ---------- settings (admin) ----------
+  function mask_(k) { return k ? '••••' + k.slice(-4) : ''; }
+  function getSettings() {
+    var s = syncInfo_();
+    var slots = SLOTS.map(function (sl) {
+      var i = infoOf_(sl), k = keyOf_(sl);
+      return { slot: sl, connected: !!k, key: mask_(k), name: i.name || '', user: i.userName || '', error: i.error || '', last: i.last || 0, count: i.count || 0 };
+    });
+    var rules = read_('Rules').rows.map(function (r) {
+      return { account: String(r.Account), accountName: acctName_(Number(r.Account)), key: String(r.Key), name: String(r.Name || ''), company: String(r.Company || ''),
+               setBy: String(r['Set by'] || ''), setAt: fmt_(r['Set at']) };
+    });
+    var errors = read_('Log').rows.slice(-30).reverse().map(function (r) { return { time: fmt_(r.Time), msg: String(r.Message || '') }; });
+    return { slots: slots, companies: companies_(), inboxes: inboxes_(), rules: rules, secret: props_().getProperty('REPORT_SECRET') || '',
+             url: appUrl_(), sync: { last: s.last || 0, seconds: s.seconds, errors: s.errors || [] }, errors: errors, version: VERSION, updates: UPDATES };
+  }
+
+  function saveKey(a, me) {
+    var slot = Number(a.slot);
+    if (SLOTS.indexOf(slot) < 0) throw new Error('Bad Paymo account.');
+    var key = String(a.key || '').trim();
+    if (key.length < 10 || /\s/.test(key)) throw new Error('That does not look like a Paymo API key.');
+    for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i] !== slot && keyOf_(SLOTS[i]) === key) throw new Error('That key is already used for the other Paymo account.');
+    var who = whoIs_(key);
+    props_().setProperty('PAYMO_KEY_' + slot, key);
+    setInfo_(slot, { name: who.name, userId: who.userId, userName: who.userName, error: '', last: 0, count: 0 });
+    logError('Paymo ' + slot + ' connected by ' + norm_(me.Email) + (who.name ? ' (' + who.name + ')' : ''));
+    syncAll();
+    return getSettings();
+  }
+
+  function removeKey(a, me) {
+    var slot = Number(a.slot);
+    if (SLOTS.indexOf(slot) < 0) throw new Error('Bad Paymo account.');
+    props_().deleteProperty('PAYMO_KEY_' + slot);
+    props_().deleteProperty('PAYMO_INFO_' + slot);
+    withLock_(function () {
+      var t = read_('Tasks');
+      replace_('Tasks', t.rows.filter(function (r) { return String(r.Account) !== String(slot); }));
+    });
+    logError('Paymo ' + slot + ' disconnected by ' + norm_(me.Email));
+    return getSettings();
+  }
+
+  /** Save the company list. Each item may carry "was" (its old name) so rules and inboxes follow a rename. */
+  function saveCompanies(a, me) {
+    var list = Array.isArray(a.list) ? a.list : [], seen = {}, out = [], renames = {};
+    if (list.length > 40) throw new Error('Up to 40 companies.');
+    list.forEach(function (c, i) {
+      var name = clean_(c.name, 60).replace(/^'/, '');
+      if (!name) return;
+      if (seen[name.toLowerCase()]) throw new Error('Two companies are named "' + name + '".');
+      seen[name.toLowerCase()] = 1;
+      var muse = String(c.muse || '').trim();
+      if (muse && !/^https:\/\/[^\s"'<>]+$/i.test(muse)) throw new Error('The Muse link for ' + name + ' must start with https://');
+      out.push({ 'Name': name, 'Subtitle': clean_(c.subtitle, 80), 'Muse link': muse, 'Order': i + 1 });
+      if (c.was && c.was !== name) renames[c.was] = name;
+    });
+    if (!out.length) throw new Error('Keep at least one company.');
+    withLock_(function () {
+      replace_('Companies', out);
+      ['Rules', 'Inboxes'].forEach(function (tab) {
+        var t = read_(tab);
+        t.rows.forEach(function (r) { if (renames[r.Company]) { r.Company = renames[r.Company]; write_(t, r); } });
+      });
+      rematch_();
+    });
+    return getSettings();
+  }
+
+  function setInbox(a) {
+    var email = norm_(a.email), company = String(a.company || '');
+    if (company && !companies_().some(function (c) { return c.name === company; })) throw new Error('Pick a company.');
+    var t = read_('Inboxes'), row = null;
+    t.rows.forEach(function (r) { if (norm_(r.Email) === email) row = r; });
+    if (!row) throw new Error('That inbox is not on the list.');
+    row.Company = company; write_(t, row);
+    return getSettings();
+  }
+
+  function removeInbox(a) {
+    var email = norm_(a.email), t = read_('Inboxes');
+    deleteRows_(t, t.rows.filter(function (r) { return norm_(r.Email) === email; }));
+    return getSettings();
+  }
+
+  function removeRule(a) {
+    withLock_(function () {
+      var t = read_('Rules');
+      deleteRows_(t, t.rows.filter(function (r) { return String(r.Account) === String(a.account) && r.Key === a.key; }));
+      rematch_();
+    });
+    return getSettings();
+  }
+
+  function newSecret() {
+    props_().setProperty('REPORT_SECRET', (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40));
+    return getSettings();
+  }
+
+  function syncNow() { var msg = syncAll(); var s = getSettings(); s.message = msg; return s; }
+
+  function clientError(a) { logError('Page: ' + clean_(a.msg, 600) + ' | ' + clean_(a.ua, 200)); return true; }
+
+  // ---------- setup (run once from the Apps Script editor) ----------
+  function setup() {
+    var ss = SpreadsheetApp.getActive();
+    props_().setProperty('SHEET_ID', ss.getId());
+    Object.keys(T).forEach(sheet_);
+    if (!read_('Companies').rows.length)
+      replace_('Companies', COMPANIES.map(function (c, i) { return { 'Name': c[0], 'Subtitle': c[1], 'Muse link': '', 'Order': i + 1 }; }));
+    if (!props_().getProperty('REPORT_SECRET')) newSecret();
+
+    var owner = norm_(Session.getEffectiveUser().getEmail());
+    if (owner && !findUser_(owner).u)
+      append_('Users', { 'Email': owner, 'Name': 'Owner', 'Role': 'admin', 'Status': 'approved', 'Requested at': new Date(), 'Approved by': 'setup' });
+    ['Sheet1'].forEach(function (n) { var s = ss.getSheetByName(n); if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s); });
+
+    ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'syncAll') ScriptApp.deleteTrigger(tr); });
+    ScriptApp.newTrigger('syncAll').timeBased().everyMinutes(15).create();
+
+    try { fetchSrc_('index.html'); fetchSrc_('reporter.gs'); } catch (e) { logError('Setup: could not download from GitHub yet: ' + e.message); }
+
+    var msg = 'Setup done. Admin: ' + owner + '. Deploy as a web app, then add the Paymo keys on the Settings page.';
+    logError(msg);
+    Logger.log(msg);
+    return msg;
+  }
+
+  // ---------- web ----------
+  function doGet(e) {
+    var p = (e && e.parameter) || {};
+    if (p.action) {
+      var args = {};
+      try { args = JSON.parse(p.args || '{}'); } catch (x) {}
+      return ContentService.createTextOutput(JSON.stringify(api(p.action, args))).setMimeType(ContentService.MimeType.JSON);
+    }
+    var html = fetchSrc_('index.html');
+    return HtmlService.createHtmlOutput(html)
+      .setTitle(NAME)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  }
+
+  /** The reporter script, with this site's address and secret filled in, for copying into each Gmail account. */
+  function reporterCode() {
+    var src = fetchSrc_('reporter.gs');
+    return src.replace("var HUB_URL = '';", "var HUB_URL = '" + appUrl_() + "';")
+              .replace("var SECRET = '';", "var SECRET = '" + (props_().getProperty('REPORT_SECRET') || '') + "';");
+  }
+
+  var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
+  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, assign: assign };
+  var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
+                getSettings: getSettings, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
+                removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode };
+
+  function api(action, args) {
+    args = args || {};
+    action = String(action || '');
+    try {
+      if (PUBLIC.hasOwnProperty(action)) return { ok: true, data: PUBLIC[action](args) };
+      var isAdmin = ADMIN.hasOwnProperty(action);
+      if (!isAdmin && !USER.hasOwnProperty(action)) throw new Error('Unknown action.');
+      var u = auth_(args.token, isAdmin);
+      return { ok: true, data: (isAdmin ? ADMIN : USER)[action](args, u) };
+    } catch (e) {
+      var m = String(e && e.message || e);
+      if (m.indexOf('AUTH:') !== 0 && !/^(Enter|Type|That|Too|Wrong|Pick|Only|You|A PIN|User|Bad|Keep|Two|Up to|The Muse|Nothing|Paymo did not accept)/.test(m))
+        logError(action + ': ' + m);
+      return { ok: false, auth: m.indexOf('AUTH:') === 0, error: m.replace(/^AUTH: /, '') };
+    }
+  }
+
+  return {
+    doGet: doGet, doPost: doPost, api: api, setup: setup, logError: logError, syncAll: syncAll,
+    _test: { bucket: bucket_, words: words_ }
+  };
+})();
