@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2448C9">
-<meta name="dd-version" content="1.6">
+<meta name="dd-version" content="1.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -55,16 +55,38 @@ label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
 .badge{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:4px 8px;white-space:nowrap}
 .b-red{background:var(--redbg);color:var(--red)}.b-blu{background:var(--brand2);color:var(--brand)}.b-gry{background:var(--gry);color:var(--mute)}.b-grn{background:var(--grnbg);color:var(--grn)}
 section{margin-bottom:28px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:6px}
-.tile .l{font-size:14px;font-weight:600;color:var(--mute)}.tile .n{font-size:36px;font-weight:700;letter-spacing:-.02em;line-height:1.1}.tile .s{font-size:13px;color:var(--mute)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.tile .l{font-size:14px;font-weight:600;color:var(--mute)}.tile .n{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1;order:-1}.tile .s{font-size:12px;color:var(--mute);flex-basis:100%}
 .tile.red{background:var(--redbg);border-color:var(--redline)}.tile.red .l,.tile.red .n,.tile.red .s{color:var(--red)}
 .tile.blu .n{color:var(--brand)}
 .sechead{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
 .sechead p{margin:0;font-size:14px;color:var(--mute)}
-.cos{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
-@media(max-width:400px){.cos{grid-template-columns:1fr}}
-.co{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;gap:14px}
+.cos{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.co{flex:0 0 calc((100% - 36px) / 4);min-width:0;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column}
+@media(max-width:760px){.co{flex-basis:calc((100% - 12px) / 2)}}
+.co.on{border:2px solid var(--brand);box-shadow:0 0 0 3px var(--brand2)}
+.co .pick{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:12px 12px 8px;border-radius:12px 12px 0 0}
+.co .pick:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.co .nm{font-size:15px;font-weight:700;line-height:1.2}
+.co .sb{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:14px}
+.co .st{display:flex;gap:6px}
+.co .st span{flex:1;background:var(--gry);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;font-size:11px;color:var(--mute)}
+.co .st b{font-size:18px;line-height:1.1;color:var(--ink,#16181D)}
+.co .st .red{background:var(--redbg);color:var(--red)}.co .st .red b{color:var(--red)}
+.co .ft{display:flex;align-items:center;gap:4px;padding:0 6px 6px 12px;border-top:1px solid var(--line);min-height:44px}
+.co .ft .ur{flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.co .ft .ur b{color:var(--brand)}
+.co .ib{flex:0 0 auto;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:transparent;color:var(--mute);cursor:pointer}
+.co .ib.on svg{animation:ddspin 1.2s linear infinite}
+.co .mz{flex:0 0 auto;width:32px;height:32px;border-radius:8px;background:var(--dark);color:var(--card);display:inline-flex;align-items:center;justify-content:center}
+.co .mz.add{background:transparent;color:var(--mute);border:1px dashed var(--line2);box-sizing:border-box}
+.co .lg{flex:1;height:30px;min-height:30px;border:1px dashed var(--line2);background:transparent;border-radius:8px;color:var(--mute);font-size:12px;font-weight:600;cursor:pointer;padding:0 6px}
+.chips2{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chips2 button{display:inline-flex;align-items:center;gap:8px;height:40px;min-height:40px;padding:0 12px 0 14px;border-radius:999px;font-size:14px;font-weight:600;background:var(--card);border:1px solid var(--line2);color:inherit;cursor:pointer}
+.chips2 button i{font-style:normal;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;font-size:12px;display:inline-flex;align-items:center;justify-content:center;background:var(--gry)}
+.chips2 button.on{background:var(--dark);color:var(--card);border-color:var(--dark)}.chips2 button.on i{background:var(--card);color:var(--dark)}
+.chips2 button.zero{color:var(--mute)}
 .co .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .co .sub{font-size:13px;color:var(--mute)}
 .co .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -146,7 +168,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '1.6';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '1.7';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -323,23 +345,37 @@ function inboxRow(b){
   return `<div class="ibx"><span class="em" title="${esc(b.email)} · updated ${esc(ago(b.checked))}">${esc(b.email)}</span><span class="ct">${b.stale ? `<span class="badge b-red" title="Last report ${esc(ago(b.checked))}">Not reporting</span> ` : ''}<b>${b.unread}</b> unread</span>
     <button class="ibr${b.asked ? ' on' : ''}" data-ask="${esc(b.email)}" aria-label="Refresh ${esc(b.email)}" title="${b.asked ? 'Asked, updates within about a minute' : 'Refresh this inbox'}">${ICON_REFRESH}</button></div>`;
 }
-function coTasks(c){
-  const list = ((S.data.dash && S.data.dash.tasks) || []).filter(t => t.company === c.name);
-  if (!list.length) return '';
-  return `<details class="cot"><summary>Show tasks (${list.length})</summary><ul>${list.map(t => `<li><div class="tn">${esc(t.task)}</div><div class="tm">${dueBadge(t)} <span class="mute">${esc([t.client, t.project].filter(Boolean).join(' · '))}${t.accountName ? ' · ' + esc(t.accountName) : ''}</span></div></li>`).join('')}</ul></details>`;
-}
 function coCard(c){
-  const muse = c.muse ? `<a class="muse" href="${esc(c.muse)}" target="_blank" rel="noopener">${ICON_CHAT}Open Muse AI chat</a>`
-    : isAdmin() ? `<a class="muse add" href="#" data-go="settings">Add a Muse AI link</a>` : '';
-  return `<article class="co">
-    <div class="hd"><div><h3>${esc(c.name)}</h3>${c.subtitle ? `<div class="sub">${esc(c.subtitle)}</div>` : ''}</div>${c.accounts.length ? `<span class="badge b-gry">${esc(c.accounts.join(' · '))}</span>` : ''}</div>
-    <div class="nums"><div class="num"><b>${c.today}</b><span>Due today</span></div><div class="num ${c.overdue ? 'red' : ''}"><b>${c.overdue}</b><span>Overdue</span></div></div>
-    ${coTasks(c)}
-    ${c.later ? `<div class="later">${plural(c.later, 'more open task')} (later or no date)</div>` : ''}
-    <div>${c.inboxes.length ? c.inboxes.map(inboxRow).join('')
-      : isAdmin() ? `<button class="muse add gm" data-gmail="${esc(c.name)}">${ICON_MAIL}Link a Gmail account</button>`
-      : '<div class="ibx"><span class="em mute">No Gmail account linked</span></div>'}</div>
-    ${muse}</article>`;
+  const on = S.coFilter === c.name;
+  const emails = c.inboxes.map(b => b.email), unread = c.inboxes.reduce((n, b) => n + b.unread, 0);
+  const stale = c.inboxes.some(b => b.stale), asked = c.inboxes.some(b => b.asked);
+  const mail = c.inboxes.length
+    ? `${ICON_MAIL}<span class="ur" title="${esc(c.inboxes.map(b => b.email + ': ' + b.unread + ' unread, updated ' + ago(b.checked)).join('\n'))}"><b>${unread}</b> unread${stale ? ' <span class="badge b-red">Not reporting</span>' : ''}</span>
+       <button class="ib${asked ? ' on' : ''}" data-ask="${esc(emails.join(','))}" aria-label="Refresh ${esc(c.name)} Gmail" title="${asked ? 'Asked, updates within about a minute' : 'Refresh Gmail'}">${ICON_REFRESH}</button>`
+    : isAdmin() ? `<button class="lg" data-gmail="${esc(c.name)}">+ Link Gmail</button>` : '<span class="ur mute">No Gmail</span>';
+  const muse = c.muse ? `<a class="mz muse" href="${esc(c.muse)}" target="_blank" rel="noopener" aria-label="Open ${esc(c.name)} Muse AI chat" title="Muse AI chat">${ICON_CHAT}</a>`
+    : isAdmin() ? `<a class="mz add" href="#" data-go="settings" aria-label="Add a Muse AI link for ${esc(c.name)}" title="Add a Muse AI link">+</a>` : '';
+  return `<article class="co${on ? ' on' : ''}">
+    <button class="pick" data-cof="${esc(c.name)}" aria-pressed="${on}" aria-label="Show tasks for ${esc(c.name)}">
+      <span><span class="nm">${esc(c.name)}</span><span class="sb" style="display:block">${c.subtitle ? esc(c.subtitle) : '&nbsp;'}</span></span>
+      <span class="st"><span><b>${c.today}</b>Today</span><span class="${c.overdue ? 'red' : ''}"><b>${c.overdue}</b>Overdue</span></span>
+    </button>
+    <div class="ft">${mail}${muse}</div></article>`;
+}
+function taskSection(d){
+  const NEED = 'Needs a company';
+  const names = d.companies.map(c => c.name);
+  let f = S.coFilter || 'All';
+  if (f !== 'All' && f !== NEED && names.indexOf(f) < 0) f = S.coFilter = 'All';
+  const count = n => d.tasks.filter(t => n === NEED ? !t.company : t.company === n).length;
+  const chips = [['All', d.tasks.length]].concat(names.map(n => [n, count(n)]));
+  const needN = count(NEED); if (needN) chips.push([NEED, needN]);
+  const list = d.tasks.filter(t => f === 'All' || (f === NEED ? !t.company : t.company === f));
+  return `<section aria-labelledby="tk"><div class="sechead" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:baseline"><h2 id="tk" style="margin:0">My tasks · due today and overdue</h2><span class="small mute">${f === 'All' ? 'All companies' : esc(f)} · ${plural(list.length, 'task')}</span></div>
+    <div class="chips2" role="group" aria-label="Filter tasks by company">${chips.map(c => `<button data-cof="${esc(c[0])}" aria-pressed="${f === c[0]}" class="${f === c[0] ? 'on' : ''}${c[1] ? '' : ' zero'}">${esc(c[0])}<i>${c[1]}</i></button>`).join('')}</div>
+    ${list.length ? `<div class="tblbox"><table style="min-width:640px"><thead><tr><th style="width:36%">Task</th><th style="width:18%">Company</th><th style="width:30%">Client · project</th><th style="width:16%">Due</th></tr></thead><tbody>
+    ${list.map(r => `<tr><th scope="row">${esc(r.task)}</th><td class="soft">${r.company ? esc(r.company) : '<span class="badge b-red">Needs a company</span>'}</td><td class="mute">${esc([r.client, r.project].filter(Boolean).join(' · '))}${r.accountName ? `<div class="small">${esc(r.accountName)}</div>` : ''}</td><td>${dueBadge(r)}</td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="card empty">Nothing due today or overdue here.</div>'}</section>`;
 }
 function homeView(){
   const d = S.data.dash;
@@ -365,23 +401,26 @@ function homeView(){
       <button id="b-refresh">${ICON_REFRESH}Refresh</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}<button class="ver" data-go="${isAdmin() ? 'settings' : 'home'}">v${esc(PAGE_VERSION)}</button></div></div>
     ${noteHtml()}${setupMsg}${errs}
     <section aria-label="Totals"><div class="tiles">
-      ${tile('Tasks due today', t.today, 'Both Paymo accounts')}
+      ${tile('Due today', t.today, 'Both Paymo accounts')}
       ${tile('Overdue', t.overdue, late, t.overdue ? 'red' : '')}
       ${tile('Needs a company', t.unassigned, t.unassigned ? 'Assign below' : 'All sorted')}
       ${tile('Unread emails', t.unread, plural(d.inboxCount, 'Gmail account'), 'blu')}
     </div></section>
+    <section aria-labelledby="co"><div class="sechead" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:baseline"><h2 id="co" style="margin:0">Companies</h2><span class="small mute">Click a company to filter your tasks below</span></div><div class="cos">${cos.map(coCard).join('')}</div></section>
+    ${taskSection(d)}
     ${unSec}
-    <section aria-labelledby="co"><div class="sechead"><h2 id="co" style="margin:0">By company</h2></div><div class="cos">${cos.map(coCard).join('')}</div></section>
-    ${loose}
-    <section aria-labelledby="tk"><div class="sechead"><h2 id="tk" style="margin:0">My tasks today</h2></div>
-      ${d.tasks.length ? `<div class="tblbox"><table style="min-width:640px"><thead><tr><th style="width:40%">Task</th><th style="width:22%">Project</th><th style="width:20%">Company</th><th style="width:18%">Due</th></tr></thead><tbody>
-      ${d.tasks.map(r => `<tr><th scope="row">${esc(r.task)}</th><td class="soft">${esc(r.project)}</td><td class="soft">${r.company ? esc(r.company) : '<span class="badge b-red">Needs a company</span>'}</td><td>${dueBadge(r)}</td></tr>`).join('')}
-      </tbody></table></div>` : '<div class="card empty">Nothing due today or overdue.</div>'}</section>`;
+    ${loose}`;
 }
 function bindHome(){
+  $$('[data-cof]').forEach(b => b.onclick = () => {
+    const v = b.dataset.cof, fromTile = b.classList.contains('pick');
+    S.coFilter = fromTile && S.coFilter === v ? 'All' : v; render();
+    if (fromTile) { const tk = $('#tk'); if (tk && tk.scrollIntoView) tk.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   $$('[data-ask]').forEach(b => b.onclick = () => run(b, async () => {
-    await call('askInbox', { email: b.dataset.ask });
-    flash = { text: `Asked ${b.dataset.ask} for fresh counts. They show up within about a minute.`, kind: 'ok' };
+    const list = b.dataset.ask.split(',').filter(Boolean);
+    for (const email of list) await call('askInbox', { email });
+    flash = { text: `Asked ${list.join(', ')} for fresh counts. They show up within about a minute.`, kind: 'ok' };
     S.data.dash = await call('dashboard'); render();
     clearTimeout(S.askTimer);
     S.askTimer = setTimeout(async () => { if (S.view === 'home') { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000);

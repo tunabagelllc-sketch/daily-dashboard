@@ -20,8 +20,9 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.6';
+  var VERSION = '1.7';
   var UPDATES = [
+    ['1.7', 'Dec 14, 2026', 'New layout: smaller company tiles, 4 per row and centered. Filter your tasks by company with the buttons above the list, or by clicking a company.'],
     ['1.6', 'Dec 14, 2026', 'Refresh button next to each Gmail account (needs the new Gmail script). "Show tasks" on each company card lists its tasks due today and overdue. Gmail shows unread only; the inbox total is gone.'],
     ['1.5', 'Dec 14, 2026', 'Each company card has "Link a Gmail account": it copies the Gmail script with that company already filled in. Also in Settings under each company.'],
     ['1.4', 'Dec 14, 2026', 'The reporter script always gets the public web app address, so Gmail reports reach the dashboard.'],
