@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#2448C9">
-<meta name="dd-version" content="1.7">
+<meta name="dd-version" content="1.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -168,7 +168,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '1.7';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '1.8';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -397,8 +397,8 @@ function homeView(){
       <div class="card">${d.looseInboxes.map(inboxRow).join('')}</div></section>` : '';
   const late = t.oldestLate ? 'Oldest is ' + plural(t.oldestLate, 'day') + ' late' : 'Nothing late';
   return `<div class="top"><div><p class="eyebrow">${esc(dhead(d.today))}</p><h1>${hello()}${S.me.name && S.me.name !== 'Owner' ? ', ' + esc(S.me.name.split(' ')[0]) : ''}</h1></div>
-      <div class="tools"><span class="small mute">Updated ${esc(tclock(d.sync.last))} · every 15 min</span>
-      <button id="b-refresh">${ICON_REFRESH}Refresh</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}<button class="ver" data-go="${isAdmin() ? 'settings' : 'home'}">v${esc(PAGE_VERSION)}</button></div></div>
+      <div class="tools"><span class="small mute">Paymo updated ${esc(tclock(d.sync.last))} · auto every 15 min</span>
+      <button id="b-rp">${ICON_REFRESH}Refresh Paymo</button><button id="b-rg">${ICON_REFRESH}Refresh Gmail</button><button id="b-ra" class="primary">${ICON_REFRESH}Refresh all</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}<button class="ver" data-go="${isAdmin() ? 'settings' : 'home'}">v${esc(PAGE_VERSION)}</button></div></div>
     ${noteHtml()}${setupMsg}${errs}
     <section aria-label="Totals"><div class="tiles">
       ${tile('Due today', t.today, 'Both Paymo accounts')}
@@ -426,7 +426,11 @@ function bindHome(){
     S.askTimer = setTimeout(async () => { if (S.view === 'home') { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000);
   }));
   $$('[data-gmail]').forEach(b => b.onclick = () => run(b, () => copyReporter(b.dataset.gmail)));
-  const rf = $('#b-refresh'); if (rf) rf.onclick = () => run(rf, async () => { S.data.dash = await call('refresh'); flash = { text: 'Updated.', kind: 'ok' }; render(); });
+  const later = () => { clearTimeout(S.askTimer); S.askTimer = setTimeout(async () => { if (S.view === 'home' && S.me) { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000); };
+  const gmailText = n => n ? `Asked ${plural(n, 'Gmail account')} for fresh counts. They update within about a minute.` : 'No Gmail account is linked yet.';
+  const rp = $('#b-rp'); if (rp) rp.onclick = () => run(rp, async () => { S.data.dash = await call('refreshPaymo'); flash = { text: 'Paymo tasks updated.', kind: 'ok' }; render(); });
+  const rg = $('#b-rg'); if (rg) rg.onclick = () => run(rg, async () => { S.data.dash = await call('refreshGmail'); flash = { text: gmailText(S.data.dash.asked), kind: 'ok' }; render(); if (S.data.dash.asked) later(); });
+  const ra = $('#b-ra'); if (ra) ra.onclick = () => run(ra, async () => { S.data.dash = await call('refreshAll'); const n = S.data.dash.asked; flash = { text: 'Paymo tasks updated. ' + gmailText(n), kind: 'ok' }; render(); if (n) later(); });
   $$('[data-assign]').forEach(b => b.onclick = () => {
     const i = Number(b.dataset.assign), r = S.data.dash.unassigned[i], company = $('#as-' + i).value;
     if (!company) return note('Pick a company first.', 'err');

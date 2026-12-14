@@ -20,8 +20,9 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.7';
+  var VERSION = '1.8';
   var UPDATES = [
+    ['1.8', 'Dec 14, 2026', 'Three refresh buttons at the top: Refresh Paymo, Refresh Gmail (every inbox), and Refresh all.'],
     ['1.7', 'Dec 14, 2026', 'New layout: smaller company tiles, 4 per row and centered. Filter your tasks by company with the buttons above the list, or by clicking a company.'],
     ['1.6', 'Dec 14, 2026', 'Refresh button next to each Gmail account (needs the new Gmail script). "Show tasks" on each company card lists its tasks due today and overdue. Gmail shows unread only; the inbox total is gone.'],
     ['1.5', 'Dec 14, 2026', 'Each company card has "Link a Gmail account": it copies the Gmail script with that company already filled in. Also in Settings under each company.'],
@@ -642,6 +643,35 @@ var App = (function () {
     return dashboard(a, u);
   }
 
+  /** "Refresh Paymo": pull tasks now (skipped if a sync finished in the last 15 seconds). */
+  function refreshPaymo(a, u) {
+    var s = syncInfo_();
+    if (!s.last || Date.now() - s.last > 15000) syncAll();
+    return dashboard(a, u);
+  }
+
+  /** Ask every Gmail reporter for fresh counts; each one sees it within about a minute. */
+  function askAll_() {
+    var o = {}, now = String(Date.now());
+    inboxes_().forEach(function (b) { o['ask:' + b.email] = now; });
+    if (Object.keys(o).length) props_().setProperties(o);
+    return Object.keys(o).length;
+  }
+
+  /** "Refresh Gmail". */
+  function refreshGmail(a, u) {
+    var n = askAll_(), d = dashboard(a, u);
+    d.asked = n;
+    return d;
+  }
+
+  /** "Refresh all": Paymo now, Gmail within about a minute. */
+  function refreshAll(a, u) {
+    var n = askAll_(), d = refreshPaymo(a, u);
+    d.asked = n;
+    return d;
+  }
+
   /** Put an unmatched task (and, if "always", everything from its client or project) under a company. */
   function assign(a, me) {
     var acct = String(a.account || ''), company = String(a.company || '');
@@ -871,7 +901,7 @@ var App = (function () {
   }
 
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
-  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, assign: assign, askInbox: askInbox };
+  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
                 getSettings: getSettings, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
                 removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode };
