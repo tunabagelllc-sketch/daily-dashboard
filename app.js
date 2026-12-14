@@ -20,14 +20,17 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.0';
+  var VERSION = '1.1';
   var UPDATES = [
+    ['1.1', 'Dec 14, 2026', 'Added Auto Sales as a company.'],
     ['1.0', 'Dec 14, 2026', 'First version: open Paymo tasks from 2 accounts, Gmail counts from every account, sorted by company, with Muse AI links.']
   ];
 
   var COMPANIES = [
-    ['Mann Sales', ''], ['Fleishigs', ''], ['Bonus', ''], ['Show and Sell', ''], ['Shul', 'Hechel Melech Dinev'], ['Tuna Bagel', '']
+    ['Mann Sales', ''], ['Fleishigs', ''], ['Bonus', ''], ['Show and Sell', ''], ['Shul', 'Hechel Melech Dinev'], ['Tuna Bagel', ''], ['Auto Sales', '']
   ];
+  // Companies added after the first setup. Each is added to an existing sheet once; deleting it later in Settings sticks.
+  var ADDED_COMPANIES = ['Auto Sales'];
 
   var T = {
     'Companies': ['Name', 'Subtitle', 'Muse link', 'Order'],
@@ -466,9 +469,23 @@ var App = (function () {
 
   // ---------- companies ----------
   function companies_() {
+    addNewCompanies_();
     return read_('Companies').rows.map(function (r) {
       return { name: String(r.Name || '').trim(), subtitle: String(r.Subtitle || ''), muse: String(r['Muse link'] || ''), order: n_(r.Order) };
     }).filter(function (c) { return c.name; }).sort(function (a, b) { return a.order - b.order; });
+  }
+
+  function addNewCompanies_() {
+    var p = props_(), todo = ADDED_COMPANIES.filter(function (n) { return !p.getProperty('added:' + n); });
+    if (!todo.length) return;
+    var rows = read_('Companies').rows;
+    if (!rows.length) return;   // setup seeds the full list
+    var have = {}, max = 0;
+    rows.forEach(function (r) { have[String(r.Name || '').trim().toLowerCase()] = 1; max = Math.max(max, n_(r.Order)); });
+    todo.forEach(function (n) {
+      if (!have[n.toLowerCase()]) append_('Companies', { 'Name': n, 'Subtitle': '', 'Muse link': '', 'Order': ++max });
+      p.setProperty('added:' + n, '1');
+    });
   }
 
   // ---------- sync ----------
@@ -763,8 +780,10 @@ var App = (function () {
     var ss = SpreadsheetApp.getActive();
     props_().setProperty('SHEET_ID', ss.getId());
     Object.keys(T).forEach(sheet_);
-    if (!read_('Companies').rows.length)
+    if (!read_('Companies').rows.length) {
       replace_('Companies', COMPANIES.map(function (c, i) { return { 'Name': c[0], 'Subtitle': c[1], 'Muse link': '', 'Order': i + 1 }; }));
+      ADDED_COMPANIES.forEach(function (n) { props_().setProperty('added:' + n, '1'); });
+    } else addNewCompanies_();
     if (!props_().getProperty('REPORT_SECRET')) newSecret();
 
     var owner = norm_(Session.getEffectiveUser().getEmail());

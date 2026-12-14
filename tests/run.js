@@ -52,7 +52,15 @@ ok(/Setup done/.test(C.setup()), 'setup runs');
 ok(env.triggers.length === 1 && env.triggers[0].n === 15 && env.triggers[0].getHandlerFunction() === 'syncAll', 'one 15-minute syncAll trigger');
 C.setup();
 ok(env.triggers.length === 1, 're-running setup keeps one trigger');
-eq(env.sheets['Companies'].slice(1).map(r => r[0]), ['Mann Sales', 'Fleishigs', 'Bonus', 'Show and Sell', 'Shul', 'Tuna Bagel'], 'six companies seeded');
+eq(env.sheets['Companies'].slice(1).map(r => r[0]), ['Mann Sales', 'Fleishigs', 'Bonus', 'Show and Sell', 'Shul', 'Tuna Bagel', 'Auto Sales'], 'seven companies seeded');
+// A sheet set up before Auto Sales existed gets it added once, and a later delete sticks.
+env.sheets['Companies'].pop(); Object.keys(env.props).filter(k => /^added:/.test(k)).forEach(k => delete env.props[k]);
+C.setup();
+eq(env.sheets['Companies'].slice(1).map(r => r[0]).slice(-1), ['Auto Sales'], 'Auto Sales added to an existing sheet');
+eq(env.sheets['Companies'].slice(1).slice(-1)[0][3], 7, 'added at the end');
+env.sheets['Companies'].pop(); C.setup();
+eq(env.sheets['Companies'].length - 1, 6, 'not added again after it is deleted');
+env.sheets['Companies'].push(['Auto Sales', '', '', 7]);
 ok(env.props.REPORT_SECRET && env.props.REPORT_SECRET.length === 40, 'report secret made');
 
 console.log('login');
@@ -66,7 +74,7 @@ const T = r.data.token;
 
 console.log('dashboard before Paymo');
 r = api('dashboard', { token: T });
-ok(r.ok && r.data.connected === 0 && r.data.companies.length === 6, 'empty dashboard works');
+ok(r.ok && r.data.connected === 0 && r.data.companies.length === 7, 'empty dashboard works');
 
 console.log('Paymo keys');
 r = api('saveKey', { token: T, slot: 1, key: 'KEY-WRONG-123' });
