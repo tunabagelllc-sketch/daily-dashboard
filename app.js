@@ -20,8 +20,9 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
 
-  var VERSION = '1.2';
+  var VERSION = '1.3';
   var UPDATES = [
+    ['1.3', 'Dec 14, 2026', 'Tasks or projects with a Done/Complete status in Paymo are left out too.'],
     ['1.2', 'Dec 14, 2026', 'Only tasks assigned to you, not completed, in active projects, and due today or overdue.'],
     ['1.1', 'Dec 14, 2026', 'Added Auto Sales as a company.'],
     ['1.0', 'Dec 14, 2026', 'First version: open Paymo tasks from 2 accounts, Gmail counts from every account, sorted by company, with Muse AI links.']
@@ -458,14 +459,21 @@ var App = (function () {
     var projects = {}, clients = {};
     list_('projects', key, {}).forEach(function (p) { projects[p.id] = p; });
     list_('clients', key, {}).forEach(function (c) { clients[c.id] = c; });
+    // Statuses that mean "done": a task workflow status whose action is complete, or any status named done/complete/closed/finished/cancelled.
+    var DONE = /\b(done|complete|completed|closed|finished|cancell?ed|archived)\b/i;
+    var doneTask = {}, doneProject = {};
+    try { list_('workflowstatuses', key, {}).forEach(function (w) { if (w.action === 'complete' || DONE.test(w.name || '')) doneTask[w.id] = 1; }); } catch (e) {}
+    try { list_('projectstatuses', key, {}).forEach(function (st) { if (DONE.test(st.name || '')) doneProject[st.id] = 1; }); } catch (e) {}
     tasks = tasks.filter(function (t) {
       if (t.complete === true || t.complete === 1 || t.complete === '1') return false;
+      if (t.status_id && doneTask[t.status_id]) return false;
       var mine = Array.isArray(t.users) ? t.users.map(Number).indexOf(uid) >= 0 : Number(t.user_id) === uid;
       if (!mine) return false;
       var due = String(t.due_date || '').slice(0, 10);
       if (!due || due > today) return false;
       var p = projects[t.project_id];
-      if (!p || p.active === false) return false;
+      if (!p || p.active === false || p.active === 0) return false;
+      if (p.complete === true || (p.status_id && doneProject[p.status_id])) return false;
       return true;
     });
     var out = tasks.map(function (t) {
