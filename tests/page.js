@@ -88,6 +88,12 @@ const text = () => w.document.getElementById('app').textContent;
   $('#pem').value = 'other@gmail.com'; $('#f-pem').dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(80);
   ok(/Personal Gmail saved/.test(text()) && env.props.PERSONAL_EMAIL === 'other@gmail.com', 'personal Gmail can be changed');
   $('#pem').value = 'bestyaakovperl@gmail.com'; $('#f-pem').dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(80);
+  ok($('#repfor') && /Link a Gmail account/.test(text()), 'Link a Gmail account box at the top of settings');
+  $('#repfor').value = 'Bonus'; $('#repfor').dispatchEvent(new w.Event('change')); await wait(80);
+  ok(/var COMPANY = 'Bonus';/.test($('#repcode').value) && /var SECRET = '[a-f0-9]{40}';/.test($('#repcode').value) && $$('.steps2 li').length === 7, 'picking a company shows its filled-in code and all steps');
+  $('#repfor').value = 'Personal'; $('#repfor').dispatchEvent(new w.Event('change')); await wait(80);
+  ok(/var COMPANY = '';/.test($('#repcode').value) && /bestyaakovperl@gmail\.com/.test(text()), 'personal code');
+  ok(/Up to date/.test(text()), 'accounts show whether their script is current');
   $$('[data-sub="users"]')[0].click(); await wait(60);
   ok(/People who can log in/.test(text()), 'users page');
 

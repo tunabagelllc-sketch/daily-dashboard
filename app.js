@@ -22,8 +22,9 @@ var App = (function () {
   var PERSONAL_DEFAULT = 'bestyaakovperl@gmail.com';   // personal Gmail: shown apart, never in work totals
   var REPORTER_VERSION = 2;               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.0';
+  var VERSION = '2.1';
   var UPDATES = [
+    ['2.1', 'Dec 15, 2026', 'Settings: a step-by-step "Link a Gmail account" box. Pick the account, copy its code, follow the numbered steps. Each account shows whether it\'s up to date.'],
     ['2.0', 'Dec 15, 2026', 'New dark look. Full-screen TV view on big screens. Google Tasks mixed in with Paymo tasks, each with a button to open it where it lives. Calendar from every Google account. Personal Gmail, calendar and tasks shown apart and left out of the work totals.'],
     ['1.9', 'Dec 14, 2026', 'My tasks is split into Overdue, Today and Tomorrow. Tomorrow\'s tasks are pulled from Paymo too. Task lists read as cards on a phone.'],
     ['1.8', 'Dec 14, 2026', 'Three refresh buttons at the top: Refresh Paymo, Refresh Gmail (every inbox), and Refresh all.'],
@@ -1017,6 +1018,7 @@ var App = (function () {
   function reporterCode(a) {
     var src = fetchSrc_('reporter.gs');
     var want = String((a && a.company) || '').trim(), company = '';
+    if (want.toLowerCase() === 'personal') want = '';      // the personal Gmail is known by its address
     companies_().forEach(function (c) { if (c.name.toLowerCase() === want.toLowerCase()) company = c.name; });
     if (want && !company) throw new Error('No company named "' + want + '".');
     return src.replace("var HUB_URL = '';", "var HUB_URL = '" + appUrl_() + "';")

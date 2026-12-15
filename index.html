@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.0">
+<meta name="dd-version" content="2.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -184,6 +184,13 @@ button svg{flex:none}
   .tools>button:not(.ver){flex:1 1 0;padding:8px 4px;gap:5px;font-size:13px}
   .tools .lg{display:none}
 }
+.card.link{border-color:var(--brand)}
+.steps2{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:14px}
+.steps2 li{display:flex;gap:12px;align-items:flex-start}.steps2 li>div{flex:1 1 auto;min-width:0;padding-top:3px}
+.steps2 li>div>select,.steps2 li>div>textarea,.steps2 li>div>button{display:block;margin-top:8px}.steps2 li>div>button{width:100%;max-width:420px}
+.steps2 .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--brand2);color:var(--brand);font-weight:700;display:flex;align-items:center;justify-content:center}
+.steps2 textarea{min-height:150px;font-size:12px}
+.steps2 select{max-width:420px}
 .vfoot{text-align:center;font-size:13px;color:var(--mute);padding:18px 0 4px}.vfoot a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}h1{font-size:23px}.tile .n{font-size:30px}.card{padding:14px}.row>*{flex-basis:100%}}
 /* ---- 2.0: dark look, TV view and phone view ---- */
@@ -331,7 +338,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.0';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.1';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -491,7 +498,7 @@ function render(){
 async function load(view){
   try {
     if (view === 'home') { S.data.dash = await call('dashboard'); S.me.version = S.data.dash.version; }
-    if (view === 'settings') { S.data.settings = await call('getSettings'); S.coDraft = null; }
+    if (view === 'settings') { S.data.settings = await call('getSettings'); S.coDraft = null; if (S.repFor && !S.repCode) S.repCode = await call('reporterCode', { company: S.repFor }); }
     if (view === 'users') S.data.users = await call('listUsers');
     if (view === 'activity') S.data.log = await call('listLoginLog');
     if (S.view === view) render();
@@ -675,7 +682,7 @@ function bindHome(){
     flash = { text: `Asked ${list.join(', ')} for fresh counts. They show up within about a minute.`, kind: 'ok' };
     S.data.dash = await call('dashboard'); render(); later();
   }));
-  $$('[data-gmail]').forEach(b => b.onclick = () => run(b, () => copyReporter(b.dataset.gmail)));
+  $$('[data-gmail]').forEach(b => b.onclick = () => { S.repFor = b.dataset.gmail || 'Personal'; S.repCode = ''; go('settings'); });
   const gmailText = n => n ? `Asked ${plural(n, 'Gmail account')} for fresh counts, calendars and Google Tasks. They update within about a minute.` : 'No Gmail account is linked yet.';
   const rp = $('#b-rp'); if (rp) rp.onclick = () => run(rp, async () => { S.data.dash = await call('refreshPaymo'); flash = { text: 'Paymo tasks updated.', kind: 'ok' }; render(); });
   const rg = $('#b-rg'); if (rg) rg.onclick = () => run(rg, async () => { S.data.dash = await call('refreshGmail'); flash = { text: gmailText(S.data.dash.asked), kind: 'ok' }; render(); if (S.data.dash.asked) later(); });
@@ -701,6 +708,29 @@ function subnav(){
   return `<div class="top"><div><p class="eyebrow"><a href="#" data-go="home">‹ Dashboard</a></p><h1>Settings</h1></div></div>
     <div class="chips">${[['settings','Setup'],['users','Users'],['activity','Login log']].map(s => `<button data-sub="${s[0]}" class="${S.view===s[0]?'on':''}">${s[1]}</button>`).join('')}</div>`;
 }
+function linkCard(s){
+  const opts = [['Personal', 'Personal · ' + s.personal]].concat(s.companies.map(c => [c.name, c.name]));
+  const pick = S.repFor || '';
+  const n = (k, t) => `<li><span class="num">${k}</span><div>${t}</div></li>`;
+  const st = s.inboxes.map(b => { const old = (s.oldScripts || []).indexOf(b.email) >= 0;
+    return `<div class="lrow"><span>${old ? '<b class="o">Update needed</b>' : '<b class="g">✓ Up to date</b>'}&nbsp; ${esc(b.email)}</span><span class="small mute">${b.email === s.personal ? 'Personal' : esc(b.company || 'No company')}</span></div>`; }).join('');
+  return `<div class="card link"><h2>Link a Gmail account</h2>
+    <p class="small mute" style="margin-top:0">Do this once in every Gmail account, including your personal one. If an account below says <b class="o">Update needed</b>, do it again for that account.</p>
+    <ol class="steps2">
+      ${n(1, `<label for="repfor" style="margin-top:0">Which account is this for?</label>
+        <select id="repfor"><option value="">Choose…</option>${opts.map(o => `<option value="${esc(o[0])}" ${pick === o[0] ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`)}
+      ${pick ? `
+      ${n(2, `<b>Copy this code.</b> It's already set up for <b>${esc(pick === 'Personal' ? 'your personal Gmail' : pick)}</b>.
+        <textarea id="repcode" readonly spellcheck="false" aria-label="Code for ${esc(pick)}">${esc(S.repCode || 'Loading…')}</textarea>
+        <button class="primary" id="b-repcopy">Copy the code</button>`)}
+      ${n(3, `Open <a href="https://script.new" target="_blank" rel="noopener"><b>script.new</b></a> while signed in as ${pick === 'Personal' ? '<b>' + esc(s.personal) + '</b>' : 'the <b>' + esc(pick) + '</b> Gmail'}. It opens a new, empty project. <span class="mute">(Signed in to several Google accounts? Check the picture at the top right is the right one.)</span>`)}
+      ${n(4, 'Select everything in the editor, delete it, and paste the code. Click <b>Save</b> (the disk icon).')}
+      ${n(5, 'On the left, click the <b>+</b> next to <b>Services</b>. Pick <b>Google Tasks API</b> and click <b>Add</b>.')}
+      ${n(6, 'At the top, choose <b>setup</b> in the function list and click <b>Run</b>. Click <b>Review permissions</b>, pick the account, then <b>Advanced → Go to project</b> → <b>Allow</b>.')}
+      ${n(7, 'Done. Within a minute it shows below as <b class="g">✓ Up to date</b>, and its calendar and Google Tasks show on the dashboard.')}` : ''}
+    </ol>
+    ${st ? `<h3 style="margin:14px 0 4px">Accounts</h3>${st}` : ''}</div>`;
+}
 function settingsView(){
   const s = S.data.settings;
   if (!s) return subnav() + spinner();
@@ -711,7 +741,7 @@ function settingsView(){
       ${p.error ? `<div class="msg err">${esc(p.error)}</div>` : ''}</div>
       <div class="ctrls" style="flex:1 1 320px"><input id="k-${p.slot}" autocomplete="off" spellcheck="false" placeholder="${p.connected ? 'Paste a new key to replace it' : 'Paste the Paymo API key'}" aria-label="API key for Paymo account ${p.slot}" style="flex:1 1 200px">
       <button class="primary" data-key="${p.slot}">${p.connected ? 'Replace' : 'Connect'}</button>${p.connected ? `<button class="danger" data-unkey="${p.slot}">Disconnect</button>` : ''}</div></div>`;
-  return `${subnav()}${noteHtml()}
+  return `${subnav()}${noteHtml()}${linkCard(s)}
     <div class="card"><h2>Paymo accounts</h2>
       <p class="small mute" style="margin-top:0">In each Paymo account, open <b>My Account → API keys</b> and generate a key. The dashboard shows open tasks assigned to the key's owner. Keys are checked with Paymo before they're saved and never shown again.</p>
       <div class="list">${s.slots.map(slot).join('')}</div>
@@ -732,15 +762,9 @@ function settingsView(){
       <p class="small mute" style="margin-top:0">Its unread count, calendar and Google Tasks show in the green Personal section and stay out of the work totals.</p>
       ${s.inboxes.length ? `<div class="list">${s.inboxes.map(b => `<div class="item"><div class="grow"><b>${esc(b.email)}</b><div class="small mute">${b.email === s.personal ? '<b class="g">Personal</b> · ' : ''}${b.unread} unread · reported ${esc(ago(b.checked))}${(s.oldScripts || []).indexOf(b.email) >= 0 ? ' · <span class="o">old script: copy the new one to get calendar and Google Tasks</span>' : ''}${b.note ? ' · ' + esc(b.note) : ''}</div></div>
         <div class="ctrls"><select data-ibx="${esc(b.email)}" aria-label="Company for ${esc(b.email)}">${coOpts(b.company)}</select>${S.confirm === 'ibx:' + b.email ? `<button class="danger" data-ibxrm2="${esc(b.email)}">Yes, remove</button><button data-cancel="1">Keep</button>` : `<button class="danger" data-ibxrm="${esc(b.email)}">Remove</button>`}</div></div>`).join('')}</div>` : '<p class="mute">No Gmail account has reported yet.</p>'}
-      <h3 style="margin-top:16px">Add a Gmail account</h3>
-      <ol class="steps small">
-        <li>Open <b>script.google.com</b> signed in as that Gmail account and click <b>New project</b>.</li>
-        <li>Delete what's there and paste the reporter script (button below), then save.</li>
-        <li>For Google Tasks: click the <b>+</b> next to <b>Services</b>, pick <b>Google Tasks API</b>, and click <b>Add</b>.</li>
-        <li>Pick <b>setup</b> in the function list, click <b>Run</b>, and approve. It shows up here within a minute and then every 15 minutes.</li>
-      </ol>
-      <div class="ctrls"><button class="primary" id="b-rep">Copy the reporter script</button>${S.confirm === 'secret' ? `<button class="danger" id="b-secret2">Yes, make a new secret</button><button data-cancel="1">Keep</button>` : `<button id="b-secret">New secret…</button>`}</div>
-      <p class="small mute">The script sends the unread count, calendar events for the next 7 days and open Google Tasks. Never email content. A new secret stops every reporter until you paste the script again.</p>
+      <p class="small mute" style="margin:14px 0 6px">To add or update an account, use <b>Link a Gmail account</b> at the top of this page.</p>
+      <div class="ctrls">${S.confirm === 'secret' ? `<button class="danger" id="b-secret2">Yes, make a new secret</button><button data-cancel="1">Keep</button>` : `<button id="b-secret">New secret…</button>`}</div>
+      <p class="small mute">A new secret stops every account until you paste the code into each one again.</p>
       <textarea id="rep" class="sr" aria-hidden="true" tabindex="-1"></textarea></div>
 
     ${s.rules.length ? `<div class="card"><h2>Assigned Paymo clients</h2><div class="list">${s.rules.map(r => `<div class="item"><div class="grow"><b>${esc(r.name)}</b> → ${esc(r.company)}<div class="small mute">${esc(r.accountName)} · ${esc(r.key.split(':')[0])} · ${esc(r.setBy)} · ${esc(r.setAt)}</div></div><button class="danger" data-rulerm="${esc(r.account)}|${esc(r.key)}">Remove</button></div>`).join('')}</div></div>` : ''}
@@ -768,8 +792,18 @@ function bindSettings(){
   const sc = $('#b-secret'); if (sc) sc.onclick = () => { S.confirm = 'secret'; render(); };
   const sc2 = $('#b-secret2'); if (sc2) sc2.onclick = () => run(sc2, async () => { S.confirm = null; done(await call('newSecret'), 'New secret made. Paste the reporter script into each Gmail account again.'); });
   const rp = $('#b-rep'); if (rp) rp.onclick = () => run(rp, () => copyReporter(''));
+  const rf = $('#repfor'); if (rf) rf.onchange = () => run(null, async () => {
+    S.repFor = rf.value; S.repCode = ''; render();
+    if (S.repFor) { S.repCode = await call('reporterCode', { company: S.repFor }); render(); }
+  });
+  const rc = $('#b-repcopy'); if (rc) rc.onclick = () => run(rc, async () => {
+    let okc = false; try { await navigator.clipboard.writeText(S.repCode); okc = true; } catch(e){}
+    if (!okc) { const t = $('#repcode'); t.focus(); t.select(); try { okc = document.execCommand('copy'); } catch(e){} }
+    flash = okc ? { text: 'Code copied. Now do step 3.', kind: 'ok' } : { text: 'Your browser blocked copying. Tap in the box, select all, and copy.', kind: 'err' };
+    render();
+  });
   const fp = $('#f-pem'); if (fp) fp.onsubmit = e => { e.preventDefault(); run($('#b-pem'), async () => done(await call('setPersonal', { email: $('#pem').value }), 'Personal Gmail saved.')); };
-  $$('[data-gmail]').forEach(b => b.onclick = () => run(b, () => copyReporter(b.dataset.gmail)));
+  $$('[data-gmail]').forEach(b => b.onclick = () => run(b, async () => { S.repFor = b.dataset.gmail || 'Personal'; S.repCode = await call('reporterCode', { company: S.repFor }); render(); window.scrollTo(0, 0); }));
 }
 
 // ---------------- users ----------------
