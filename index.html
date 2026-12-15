@@ -4,18 +4,17 @@
 <base target="_top">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#2448C9">
-<meta name="dd-version" content="1.9">
+<meta name="theme-color" content="#0E1116">
+<meta name="dd-version" content="2.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F4F5F7;--card:#fff;--ink:#16181D;--mute:#5A6170;--soft:#3A404C;--line:#E6E8EC;--line2:#D5D9E0;--brand:#2448C9;--brand2:#EAF0FF;
---red:#9A3412;--redbg:#FFF4ED;--redline:#F6D3BE;--grn:#1d7a3e;--grnbg:#e2f3e7;--gry:#F4F5F7;--dark:#16181D;--r:14px}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#171b21;--ink:#eef1f5;--mute:#9aa5b2;--soft:#c3cad3;--line:#262d36;--line2:#323b46;--brand:#8fb0ff;--brand2:#1a2440;
---red:#ffab7a;--redbg:#33200f;--redline:#5a3418;--grn:#5fd38a;--grnbg:#13301d;--gry:#1e242c;--dark:#eef1f5}}
+:root{--bg:#0E1116;--card:#171B22;--ink:#F2F4F7;--mute:#9AA4B2;--soft:#C9D1DC;--line:#262C36;--line2:#323B46;--brand:#7FA6FF;--brand2:#1A2440;
+--red:#FF9A5C;--redbg:#2A1A10;--redline:#5A3418;--grn:#5fd38a;--grnbg:#13301d;--gry:#1E242C;--dark:#F2F4F7;--r:14px;
+--org:#FF9A5C;--orgbg:#2A1A10;--orgln:#5A3418;--pg:#7EE2A8;--pbg:#0F2419;--pln:#1F5A3A;--pm:#A9D9BC;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{overflow-x:clip;max-width:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
@@ -30,8 +29,7 @@ a{color:var(--brand)}
 .tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .ver{font-size:12px;font-weight:600;color:var(--mute);background:var(--line);border-radius:6px;padding:4px 8px;border:0;cursor:pointer;min-height:0}
 button,.btn{font:inherit;font-size:14px;font-weight:600;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
-button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-@media(prefers-color-scheme:dark){button.primary{color:#0b1530}}
+button.primary{background:var(--brand);border-color:var(--brand);color:#0b1530}
 button.tab{border-color:transparent;background:transparent;color:var(--mute)}
 button.tab.on{background:var(--card);border-color:var(--line2);color:var(--ink)}
 button.danger{color:#b9281c}
@@ -188,6 +186,132 @@ button svg{flex:none}
 }
 .vfoot{text-align:center;font-size:13px;color:var(--mute);padding:18px 0 4px}.vfoot a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}h1{font-size:23px}.tile .n{font-size:30px}.card{padding:14px}.row>*{flex-basis:100%}}
+/* ---- 2.0: dark look, TV view and phone view ---- */
+.dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;background:#4ADE80;flex:none}.dot.bad{background:#FF9A5C}
+.pl{font-size:.8em;font-weight:600;color:var(--mute);background:#222833;border-radius:6px;padding:.2em .55em;white-space:nowrap}
+.pl.late{color:var(--org);background:var(--orgbg)}.pl.g{color:var(--pg);background:#173323}.pl.nx{color:var(--bg);background:var(--brand)}
+.need{color:var(--org);font-weight:600}
+.src{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:#222833;color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap}
+.none{color:var(--mute);font-size:.95em;padding:.6em .2em}
+.o{color:var(--org)}.bl{color:var(--brand)}.g{color:var(--pg)}
+.lbl{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--mute)}
+.lbl::after{content:"";flex:1;height:1px;background:var(--line)}
+/* TV */
+body.tvmode{overflow:hidden}
+.tv [hidden]{display:none!important}
+.tv section,.ph section{margin:0}
+.tva .sh h2{align-self:center}
+body.tvmode .wrap{max-width:none;padding:0}
+.tv{height:100vh;display:flex;flex-direction:column;gap:1.1em;padding:1.5em 1.8em;font-size:clamp(11px,.84vw,32px);line-height:1.3;overflow:hidden}
+.tvh{flex:none;display:flex;align-items:center;justify-content:space-between;gap:1.5em}
+.tvh .clk{font-size:2.75em;font-weight:700;letter-spacing:-.02em;margin-right:.45em}
+.tvh .dt{font-size:1.5em;font-weight:600;color:var(--mute)}
+.tvh .live{display:flex;align-items:center;gap:.6em;color:var(--mute)}.tvh .live a{color:var(--mute)}
+.tvb{flex:1 1 auto;min-height:0;display:flex;gap:1.5em}
+.tvw{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1em}
+.tvw .lbl{font-size:.95em}
+.stats{flex:none;display:flex;gap:.9em}
+.stats .st{flex:1 1 0;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:1em;padding:.9em 1.2em}
+.stats .st div{display:flex;align-items:baseline;gap:.5em}
+.stats .st b{font-size:3.2em;line-height:1;font-weight:700;letter-spacing:-.02em}
+.stats .st span{font-size:1.1em;font-weight:600;color:var(--mute)}
+.stats .st small{display:block;margin-top:.3em;font-size:.95em;color:var(--mute)}
+.stats .st.red{background:var(--orgbg);border-color:var(--orgln)}.stats .st.red b,.stats .st.red span{color:var(--org)}
+.stats .st.bl b,.stats .st.bl span{color:var(--brand)}
+.warnl{flex:none;color:var(--org);font-weight:600;margin:-.3em 0}
+.cols{flex:1 1 auto;min-height:0;display:flex;gap:1em}
+.tvcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:.6em}
+.tvcol .ch{flex:none;font-size:1.25em;font-weight:700;display:flex;gap:.5em;align-items:baseline}
+.tvcol .ch span{color:var(--mute)}.tvcol .ch.red{color:var(--org)}.tvcol .ch.bl{color:var(--brand)}
+.fit{flex:1 1 auto;min-height:0;overflow:hidden;position:relative;display:flex;flex-direction:column;gap:.6em}
+.fit .more{flex:none;color:var(--mute);font-weight:600;padding-left:.2em}
+.tc{flex:none;background:var(--card);border:1px solid var(--line);border-left:.25em solid var(--c);border-radius:.75em;padding:.7em .9em;display:flex;flex-direction:column;gap:.35em}
+.tc .tt,.er .tt,.pt .tt{font-size:1.15em;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;min-width:0}
+.tm .cn{font-weight:600;color:var(--c,var(--soft));font-size:.9em}
+.costrip{flex:none;display:flex;gap:.6em}
+.costrip .ct{flex:1 1 0;min-width:0;background:var(--card);border:1px solid var(--line);border-top:.25em solid var(--c);border-radius:.75em;padding:.6em .75em;display:flex;flex-direction:column;gap:.15em;font-size:.9em;color:var(--mute)}
+.costrip .ct b{font-size:1.1em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.costrip i{font-style:normal;font-weight:700;color:var(--ink)}.costrip i.bl{color:var(--brand)}.costrip em{font-style:normal;font-weight:700;color:var(--org)}
+.tva{flex:none;width:31%;display:flex;flex-direction:column;gap:1.1em;min-height:0}
+.tva section{border-radius:1em;padding:1.1em 1.25em;display:flex;flex-direction:column;gap:.75em;min-height:0}
+.tva .sh{display:flex;align-items:baseline;justify-content:space-between;gap:1em}
+.tva h2{margin:0;font-size:1.4em;display:flex;align-items:center;gap:.4em}.tva .sh span{color:var(--mute)}
+.sched{flex:1 1 auto;background:var(--card);border:1px solid var(--line)}
+.ad{display:flex;flex-wrap:wrap;gap:.4em}.ad span{font-size:.9em;font-weight:600;color:var(--c);background:#222833;border-radius:.4em;padding:.25em .6em}
+.er{flex:none;display:flex;gap:.9em;align-items:stretch}
+.er .et{flex:none;width:5.6em;text-align:right;padding-top:.45em}.er .et b{display:block;font-size:1.1em}.er .et small{color:var(--mute)}
+.er .eb{flex:1 1 auto;min-width:0;background:var(--bg);border:1px solid var(--line);border-left:.25em solid var(--c);border-radius:.75em;padding:.55em .85em;display:flex;flex-direction:column;gap:.25em}
+.er.pe .eb{background:var(--pbg);border-color:var(--pln);border-left-color:var(--pg)}
+.er.past{opacity:.45}.er .loc{color:var(--mute);font-size:.85em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nowl{flex:none;display:flex;align-items:center;gap:.6em}.nowl span{width:5.6em;text-align:right;color:var(--org);font-weight:700}.nowl i{flex:1;height:2px;background:var(--org);position:relative}
+.nowl i::before{content:"";position:absolute;left:-.3em;top:-.25em;width:.6em;height:.6em;border-radius:50%;background:var(--org)}
+.pers{flex:none;background:var(--pbg);border:1px solid var(--pln)}
+.pers .fit{flex:none;max-height:13em}
+.pers h2{color:var(--pg)}.pers .sh span{color:var(--pm)}
+.pers h2 svg{background:#1F7A4D;color:#fff;border-radius:.45em;padding:.3em;width:1.6em;height:1.6em;box-sizing:border-box}
+.pst{flex:none;display:flex;gap:.6em}.pst div{flex:1 1 0;background:#173323;border-radius:.6em;padding:.5em .7em}
+.pst b{display:block;font-size:1.8em}.pst b.o{color:var(--org)}.pst b.g{color:var(--pg)}.pst span{color:var(--pm);font-size:.9em}
+.pt{flex:none;display:flex;align-items:center;gap:.6em;padding:.45em 0;border-top:1px solid var(--pln)}
+.pt>i{flex:none;width:1em;height:1em;border-radius:50%;border:2px solid var(--pg)}.pt .tt{flex:1 1 auto;min-width:0;font-weight:500}
+/* phone */
+.ph{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.phh{display:flex;flex-direction:column;gap:10px}
+.phh .r1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.phh h1{font-size:24px}.phh .up{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
+.rb{display:flex;gap:8px}.rb button{flex:1 1 0;padding:8px 4px;gap:6px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pst1{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
+.pst1 b{font-size:28px;line-height:1.15}.pst1 span{font-size:13px;font-weight:600;color:var(--mute)}.pst1 small{font-size:12px;color:var(--mute)}
+.pst1.red{background:var(--orgbg);border-color:var(--orgln)}.pst1.red b,.pst1.red span{color:var(--org)}
+.pst1.bl b,.pst1.bl span{color:var(--brand)}.pst1.o b{color:var(--org)}.pst1.g b{color:var(--pg)}
+.seg{display:flex;gap:4px;background:#13171D;border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg button{flex:1 1 0;min-height:42px;border:0;border-radius:9px;background:transparent;color:var(--mute);font-weight:700;padding:6px}
+.seg button span{font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--card);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}.seg button.on.red{color:var(--org)}.seg button.on.bl{color:var(--brand)}
+.seg.sm button{min-height:38px}
+.chips3{display:flex;gap:6px;overflow-x:auto;margin:0 -12px;padding:0 12px 2px;scrollbar-width:none}
+.chips3 button{flex:none;min-height:36px;padding:0 12px;border-radius:999px;font-size:13px}
+.chips3 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.plist,.plist2{display:flex;flex-direction:column;gap:8px}
+.pc{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:10px 10px 10px 12px;display:flex;align-items:center;gap:10px}
+.pcb{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pcb .tt{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.pcb .tm{font-size:13px}.pcb .wh{color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.psec{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.psec .sh,.pper .sh{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.psec h2,.pper h2{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}
+.asgc{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}
+.asgc .tt{font-weight:600}
+.asg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.asg select{flex:1 1 160px;width:auto;min-height:42px;padding:6px 10px;font-size:15px}
+.opt{display:flex;gap:8px;align-items:center;font-weight:500;margin:0;cursor:pointer;font-size:13px;color:var(--mute)}
+.opt input{width:18px;height:18px;min-height:0;flex:none;margin:0}
+.pe1{display:flex;align-items:stretch;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.pe1:first-child{border-top:0}
+.pe1 .et{flex:none;width:68px;font-size:14px;font-weight:700;padding-top:2px}
+.pe1>i{flex:none;width:4px;border-radius:2px;background:var(--c)}
+.pe1 .eb{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pe1 .tt{font-size:15px;font-weight:600}.pe1 .tm{font-size:12px}
+.pe1.past{opacity:.45}.pe1.pp .tt{color:var(--pg)}
+.dh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:10px 0 2px}
+.pcos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:640px){.pcos{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pco{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.pco .nm{font-weight:700;font-size:14px}.pco .small{color:var(--mute)}.pco .small b{color:var(--ink)}.pco .small b.o{color:var(--org)}.pco .small b.bl{color:var(--brand)}
+.pco .acts{display:flex;gap:6px;margin-top:2px}
+.ib{min-height:36px;min-width:40px;padding:0 8px;border-radius:8px;background:#222833;color:var(--ink);display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line2)}
+.ib.on{color:var(--brand)}.ib.on svg{animation:s 1.2s linear infinite}
+.lgm{min-height:36px;padding:0 10px;font-size:13px;border-style:dashed;color:var(--mute)}.lgm.wide{width:100%}
+.lrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;padding:6px 0}
+.lrow span:first-child{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pper{background:var(--pbg);border:1px solid var(--pln);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.pper h2{color:var(--pg)}.pper .sh span{font-size:12px;color:var(--pm)}
+.pper h2 svg{background:#1F7A4D;color:#fff;border-radius:8px;padding:5px;width:28px;height:28px;box-sizing:border-box}
+.pper .pst1{background:#173323;border:0}.pper .pst1 span{color:var(--pm)}
+.ptr{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--pln)}
+.pper .lrow{border-top:1px solid var(--pln);padding-top:10px}
+.links{text-align:center;font-size:13px;color:var(--mute)}.links a{color:var(--mute)}
+@media(max-width:600px){.wrap{padding:14px 12px 40px}}
 </style>
 </head>
 <body>
@@ -207,7 +331,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '1.9';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.0';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -277,7 +401,7 @@ async function copyReporter(company){
   const code = await call('reporterCode', { company: company || '' });
   const ok = await copyText(code);
   flash = ok ? { text: company
-      ? `Gmail script for ${company} copied, company already filled in. In that Gmail account: script.google.com → New project → paste over everything → save → pick setup → Run → allow.`
+      ? `Gmail script for ${company} copied, company already filled in. In that Gmail account: script.google.com → New project → paste over everything → save → Services + → Google Tasks API → Add → pick setup → Run → allow.`
       : 'Reporter script copied. Paste it into the Gmail account\'s Apps Script project.', kind: 'ok' }
     : { text: 'Copying was blocked by the browser. Try again from Chrome.', kind: 'err' };
   render();
@@ -355,8 +479,10 @@ function render(){
   const el = $('#app');
   if (!S.me) { el.innerHTML = loginView(); bindLogin(); return; }
   const V = { home: [homeView, bindHome], settings: [settingsView, bindSettings], users: [usersView, bindUsers], activity: [activityView, () => {}] }[S.view] || [homeView, bindHome];
-  el.innerHTML = shell(V[0]());
-  $('#b-out').onclick = e => { e.preventDefault(); run(null, async () => { try { await call('logout'); } catch(x){} signedOut(); }); };
+  const tv = S.view === 'home' && !!S.data.dash && isTV();
+  document.body.classList.toggle('tvmode', tv);
+  el.innerHTML = tv ? V[0]() : shell(V[0]());
+  const bo = $('#b-out'); if (bo) bo.onclick = e => { e.preventDefault(); run(null, async () => { try { await call('logout'); } catch(x){} signedOut(); }); };
   $$('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); go(b.dataset.go); });
   $$('[data-sub]').forEach(b => b.onclick = () => go(b.dataset.sub));
   $$('[data-reload]').forEach(a => a.onclick = e => { e.preventDefault(); try { window.top.location.reload(); } catch(x) { location.reload(); } });
@@ -373,113 +499,184 @@ async function load(view){
 }
 
 // ---------------- home ----------------
-function tile(label, n, sub, cls){ return `<div class="tile ${cls || ''}"><span class="l">${label}</span><span class="n">${n}</span><span class="s">${sub}</span></div>`; }
-function dueBadge(t){
-  if (!t.due) return '<span class="badge b-gry">No date</span>';
-  if (t.late) return `<span class="badge b-red">${t.late === 1 ? '1 day late' : t.late + ' days late'}</span>`;
-  if (t.due === S.data.dash.today) return '<span class="badge b-blu">Today</span>';
-  return `<span class="badge b-gry">${dshort(t.due)}</span>`;
-}
-function inboxRow(b){
-  return `<div class="ibx"><span class="em" title="${esc(b.email)} · updated ${esc(ago(b.checked))}">${esc(b.email)}</span><span class="ct">${b.stale ? `<span class="badge b-red" title="Last report ${esc(ago(b.checked))}">Not reporting</span> ` : ''}<b>${b.unread}</b> unread</span>
-    <button class="ibr${b.asked ? ' on' : ''}" data-ask="${esc(b.email)}" aria-label="Refresh ${esc(b.email)}" title="${b.asked ? 'Asked, updates within about a minute' : 'Refresh this inbox'}">${ICON_REFRESH}</button></div>`;
-}
-function coCard(c){
-  const on = S.coFilter === c.name;
-  const emails = c.inboxes.map(b => b.email), unread = c.inboxes.reduce((n, b) => n + b.unread, 0);
-  const stale = c.inboxes.some(b => b.stale), asked = c.inboxes.some(b => b.asked);
-  const mail = c.inboxes.length
-    ? `${ICON_MAIL}<span class="ur" title="${esc(c.inboxes.map(b => b.email + ': ' + b.unread + ' unread, updated ' + ago(b.checked)).join('\n'))}"><b>${unread}</b> unread${stale ? ' <span class="badge b-red">Not reporting</span>' : ''}</span>
-       <button class="ib${asked ? ' on' : ''}" data-ask="${esc(emails.join(','))}" aria-label="Refresh ${esc(c.name)} Gmail" title="${asked ? 'Asked, updates within about a minute' : 'Refresh Gmail'}">${ICON_REFRESH}</button>`
-    : isAdmin() ? `<button class="lg" data-gmail="${esc(c.name)}">+ Link Gmail</button>` : '<span class="ur mute">No Gmail</span>';
-  const muse = c.muse ? `<a class="mz muse" href="${esc(c.muse)}" target="_blank" rel="noopener" aria-label="Open ${esc(c.name)} Muse AI chat" title="Muse AI chat">${ICON_CHAT}</a>`
-    : isAdmin() ? `<a class="mz add" href="#" data-go="settings" aria-label="Add a Muse AI link for ${esc(c.name)}" title="Add a Muse AI link">+</a>` : '';
-  return `<article class="co${on ? ' on' : ''}">
-    <button class="pick" data-cof="${esc(c.name)}" aria-pressed="${on}" aria-label="Show tasks for ${esc(c.name)}">
-      <span><span class="nm">${esc(c.name)}</span><span class="sb" style="display:block">${c.subtitle ? esc(c.subtitle) : '&nbsp;'}</span></span>
-      <span class="st"><span><b>${c.today}</b>Today</span><span class="${c.overdue ? 'red' : ''}"><b>${c.overdue}</b>Overdue</span></span>
-    </button>
-    <div class="ft">${mail}${muse}</div></article>`;
-}
+const PALETTE = ['#7FA6FF','#F2A65A','#B69CFF','#5CC8DC','#F08BB4','#E3C26B','#A3AEBD','#FF8A8A','#9BE58F','#C8A2FF','#6FD0B8','#F7B2D9'];
+const PCOL = '#7EE2A8';
+function coColor(name){ if (name === 'Personal') return PCOL; const d = S.data.dash; const i = d ? d.companies.findIndex(c => c.name === name) : -1; return i < 0 ? '#8B95A5' : PALETTE[i % PALETTE.length]; }
+function lateTxt(n){ return n === 1 ? '1 day late' : n + ' days late'; }
+function isTV(){ const m = get('dd_mode'); if (m === 'tv') return true; if (m === 'phone') return false; return window.innerWidth >= 1200; }
+const ICON_EXT = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+const ICON_HOME = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/></svg>';
+function src(t){ return `<a class="src" href="${esc(t.link)}" target="_blank" rel="noopener" title="Open in ${esc(t.src)} to complete it">${esc(t.src)}${ICON_EXT}</a>`; }
+function coName(t){ return t.company ? esc(t.company) : '<span class="need">Needs a company</span>'; }
 function dayLabel(ymd){ const [y,m,dd] = ymd.split('-').map(Number); return DAYS[new Date(Date.UTC(y, m-1, dd)).getUTCDay()] + ', ' + MON[m-1] + ' ' + dd; }
-function taskSection(d){
-  const NEED = 'Needs a company';
-  const names = d.companies.map(c => c.name);
-  let f = S.coFilter || 'All';
-  if (f !== 'All' && f !== NEED && names.indexOf(f) < 0) f = S.coFilter = 'All';
-  const count = n => d.tasks.filter(t => n === NEED ? !t.company : t.company === n).length;
-  const chips = [['All', d.tasks.length]].concat(names.map(n => [n, count(n)]));
-  const needN = count(NEED); if (needN) chips.push([NEED, needN]);
-  const list = d.tasks.filter(t => f === 'All' || (f === NEED ? !t.company : t.company === f));
-  const by = w => list.filter(t => (t.when || (t.late ? 'overdue' : 'today')) === w);
-  const G = [
-    ['overdue', 'Overdue', 'Oldest first', 'g-red', 'Nothing overdue.'],
-    ['today', 'Today', dayLabel(d.today), 'g-blu', 'Nothing due today.'],
-    ['tomorrow', 'Tomorrow', d.tomorrow ? dayLabel(d.tomorrow) : '', 'g-gry', 'Nothing due tomorrow.']
-  ].map(g => g.concat([by(g[0])]));
-  const row = r => `<tr><th scope="row">${esc(r.task)}${r.late ? ` <span class="badge b-red">${r.late === 1 ? '1 day late' : r.late + ' days late'}</span>` : ''}</th>
-    <td class="soft">${r.company ? esc(r.company) : '<span class="badge b-red">Needs a company</span>'}</td>
-    <td class="mute">${esc([r.client && r.client !== r.company ? r.client : '', r.project].filter(Boolean).join(' · ')) || '—'}</td>
-    <td class="mute">${esc(r.accountName || '')}</td></tr>`;
-  const group = g => `<div class="tgroup ${g[3]}"><div class="tghead"><span class="dot" aria-hidden="true"></span><h3>${g[1]}</h3><span class="cnt">${g[5].length}</span><span class="small mute">${esc(g[2])}</span></div>
-    ${g[5].length ? `<div class="tblbox${g[0] === 'overdue' ? ' warn' : ''}"><table class="tk"><thead><tr><th style="width:38%">Task</th><th style="width:18%">Company</th><th style="width:30%">Client · project</th><th style="width:14%">Paymo</th></tr></thead><tbody>
-    ${g[5].map(row).join('')}</tbody></table></div>` : `<div class="tnone">${g[4]}</div>`}</div>`;
-  const sum = G.map(g => g[5].length + ' ' + g[1].toLowerCase()).join(' · ');
-  return `<section aria-labelledby="tk"><div class="sechead" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:baseline"><h2 id="tk" style="margin:0">My tasks</h2><span class="small mute">${f === 'All' ? 'All companies' : esc(f)} · ${sum}</span></div>
-    <div class="chips2" role="group" aria-label="Filter tasks by company">${chips.map(c => `<button data-cof="${esc(c[0])}" aria-pressed="${f === c[0]}" class="${f === c[0] ? 'on' : ''}${c[1] ? '' : ' zero'}">${esc(c[0])}<i>${c[1]}</i></button>`).join('')}</div>
-    ${G.map(group).join('')}</section>`;
+function dur(e){ const m = Math.round((e.end - e.start) / 60000); return m <= 0 ? '' : m < 60 ? m + ' min' : (m % 60 ? (m / 60).toFixed(1).replace('.0', '') : m / 60) + ' hr'; }
+function inMin(ms){ const m = Math.max(0, Math.round((ms - Date.now()) / 60000)); return m < 60 ? 'in ' + m + ' min' : 'in ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+function eventsOn(day){ return (S.data.dash.events || []).filter(e => e.day <= day && e.lastDay >= day); }
+
+// ---- TV: one full screen, nothing to click ----
+function tvView(d){
+  const t = d.totals, p = d.personal, now = Date.now();
+  const stat = (n, l, sub, cls) => `<div class="st ${cls || ''}"><div><b>${n}</b><span>${l}</span></div><small>${sub}</small></div>`;
+  const card = x => `<div class="it tc" style="--c:${coColor(x.company)}"><div class="tt">${esc(x.task)}</div>
+    <div class="tm"><span class="cn">${coName(x)}</span><span class="pl">${esc(x.src)}</span>${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}</div></div>`;
+  const col = (w, title, cls) => { const L = d.tasks.filter(x => x.when === w); return `<div class="tvcol"><div class="ch ${cls}">${title}<span>${L.length}</span></div>
+    <div class="fit">${L.length ? L.map(card).join('') : `<div class="none">Nothing ${w === 'today' ? 'due today' : w === 'tomorrow' ? 'due tomorrow' : 'overdue'}</div>`}<div class="more" hidden></div></div></div>`; };
+  const co = c => { const unread = c.inboxes.reduce((n, b) => n + b.unread, 0);
+    return `<div class="ct" style="--c:${coColor(c.name)}"><b>${esc(c.name)}</b><span><i>${c.today}</i> today · ${c.overdue ? `<em>${c.overdue} late</em>` : '0 late'}</span><span><i class="bl">${unread}</i> unread</span></div>`; };
+  const ev = eventsOn(d.today), allDay = ev.filter(e => e.allDay), timed = ev.filter(e => !e.allDay);
+  let nowDone = false;
+  const evRow = e => {
+    let out = '';
+    if (!nowDone && e.start > now) { nowDone = true; out += '<div class="it nowl"><span>Now</span><i></i></div>'; }
+    const past = e.end <= now, nxt = d.next && e.start === d.next.start && e.title === d.next.title;
+    return out + `<div class="it er${past ? ' past' : ''}${e.personal ? ' pe' : ''}" style="--c:${coColor(e.company)}"><div class="et"><b>${esc(tclock(e.start))}</b><small>${esc(dur(e))}</small></div>
+      <div class="eb"><div class="tt">${esc(e.title)}</div><div class="tm"><span class="cn">${esc(e.company || e.calendar)}</span>${nxt ? `<span class="pl nx">Next · ${esc(inMin(e.start))}</span>` : ''}${e.location ? `<span class="loc">${esc(e.location)}</span>` : ''}</div></div></div>`;
+  };
+  const evHtml = timed.map(evRow).join('') + (!nowDone && timed.length ? '<div class="it nowl"><span>Now</span><i></i></div>' : '');
+  const pTask = x => `<div class="it pt"><i aria-hidden="true"></i><span class="tt">${esc(x.task)}</span><span class="pl">${esc(x.src)}</span>${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : `<span class="pl g">${x.when === 'tomorrow' ? 'Tomorrow' : x.noDate ? 'No date' : 'Today'}</span>`}</div>`;
+  const pb = p.box;
+  return `<div class="tv">
+    <header class="tvh"><div><span class="clk" id="clk">${esc(tclock(now))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
+      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : ''}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} · <a href="#" data-mode="phone">Phone view</a></div></header>
+    <div class="tvb">
+      <main class="tvw">
+        <div class="lbl">WORK</div>
+        <div class="stats">
+          ${stat(t.overdue, 'Overdue', t.oldestLate ? 'Oldest ' + lateTxt(t.oldestLate) : 'Nothing late', t.overdue ? 'red' : '')}
+          ${stat(t.today, 'Due today', 'Paymo + Google Tasks')}
+          ${stat(t.tomorrow, 'Tomorrow', esc(dayLabel(d.tomorrow).split(',')[0]))}
+          ${stat(t.meetings, t.meetings === 1 ? 'Meeting' : 'Meetings', t.nextMeeting ? 'Next ' + esc(tclock(t.nextMeeting)) : 'None left today')}
+          ${stat(t.unread, 'Unread', plural(t.inboxes, 'work inbox').replace('inboxs', 'inboxes'), 'bl')}
+        </div>
+        ${t.unassigned ? `<div class="warnl">${t.unassigned} ${t.unassigned === 1 ? 'task needs' : 'tasks need'} a company · assign on your phone</div>` : ''}
+        <div class="cols">${col('overdue', 'Overdue', 'red')}${col('today', 'Today', 'bl')}${col('tomorrow', 'Tomorrow', '')}</div>
+        <div class="costrip">${d.companies.map(co).join('')}</div>
+      </main>
+      <aside class="tva">
+        <section class="sched"><div class="sh"><h2>Today's schedule</h2><span>All calendars</span></div>
+          ${allDay.length ? `<div class="ad">${allDay.map(e => `<span style="--c:${coColor(e.company)}">All day · ${esc(e.title)}${e.company ? ' · ' + esc(e.company) : ''}</span>`).join('')}</div>` : ''}
+          <div class="fit">${timed.length ? evHtml : '<div class="none">Nothing on the calendar today</div>'}<div class="more" hidden></div></div></section>
+        <section class="pers"><div class="sh"><h2>${ICON_HOME}Personal</h2><span>Not in work totals</span></div>
+          <div class="pst"><div><b>${p.today}</b><span>Tasks today</span></div><div><b class="${p.overdue ? 'o' : ''}">${p.overdue}</b><span>Overdue</span></div><div><b class="g">${pb ? pb.unread : '–'}</b><span>Unread</span></div></div>
+          <div class="fit">${p.tasks.length ? p.tasks.map(pTask).join('') : `<div class="none">${pb ? 'No personal tasks due' : 'Personal Gmail not linked yet'}</div>`}<div class="more" hidden></div></div></section>
+      </aside>
+    </div></div>`;
 }
+// Hide what doesn't fit and say how many more, so nothing is cut in half.
+function fitLists(){
+  $$('.tv .fit').forEach(box => {
+    const items = Array.from(box.children).filter(e => e.classList.contains('it'));
+    const more = box.querySelector('.more');
+    items.forEach(i => i.hidden = false); if (more) more.hidden = true;
+    const max = box.clientHeight;
+    if (!items.length || items[items.length - 1].offsetTop + items[items.length - 1].offsetHeight <= max + 2) return;
+    if (more) { more.hidden = false; more.textContent = '+ more'; }
+    const room = max - (more ? more.offsetHeight + 6 : 0);
+    let hidden = 0;
+    items.forEach(i => { if (hidden || i.offsetTop + i.offsetHeight > room + 2) { i.hidden = true; if (!i.classList.contains('nowl')) hidden++; } });
+    if (more) more.textContent = '+ ' + hidden + ' more';
+  });
+}
+function tick(){
+  const c = $('#clk'); if (c) c.textContent = tclock(Date.now());
+}
+
+// ---- phone and small screens ----
+function phoneView(d){
+  const t = d.totals, p = d.personal, cos = d.companies;
+  const opts = cos.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
+  const setupMsg = !d.connected ? `<div class="msg info">No Paymo account is connected yet. ${isAdmin() ? '<a href="#" data-go="settings">Connect one in Settings</a>.' : 'Ask the admin to connect one.'}</div>` : '';
+  const errs = d.sync.errors.length ? `<div class="msg err">Last Paymo sync had a problem: ${esc(d.sync.errors.join(' · '))}</div>` : '';
+  const old = isAdmin() && d.oldScripts && d.oldScripts.length ? `<div class="msg info">${plural(d.oldScripts.length, 'Gmail account')} still run the old script, so their calendar and Google Tasks don't show yet. Copy the new one from <a href="#" data-go="settings">Settings</a>.</div>` : '';
+  const stat = (n, l, cls, sub) => `<div class="pst1 ${cls || ''}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  // tasks
+  const W = [['overdue', 'Overdue', 'red'], ['today', 'Today', 'bl'], ['tomorrow', 'Tomorrow', '']];
+  let w = S.when || (t.overdue ? 'overdue' : 'today');
+  const inW = d.tasks.filter(x => x.when === w);
+  const NEED = 'Needs a company';
+  let f = S.coFilter || 'All';
+  if (f !== 'All' && f !== NEED && !cos.some(c => c.name === f)) f = S.coFilter = 'All';
+  const cnt = n => inW.filter(x => n === NEED ? !x.company : x.company === n).length;
+  const chips = [['All', inW.length]].concat(cos.map(c => [c.name, cnt(c.name)]).filter(c => c[1] || c[0] === f));
+  if (cnt(NEED)) chips.push([NEED, cnt(NEED)]);
+  const list = inW.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
+  const card = x => `<div class="pc" style="--c:${coColor(x.company)}"><div class="pcb"><div class="tt">${esc(x.task)}</div>
+    <div class="tm"><span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}</div></div>${src(x)}</div>`;
+  const tasksHtml = list.length ? list.map(card).join('') : `<div class="none">${f === 'All' ? (w === 'overdue' ? 'Nothing overdue.' : w === 'today' ? 'Nothing due today.' : 'Nothing due tomorrow.') : 'Nothing here for ' + esc(f) + '.'}</div>`;
+  // needs a company
+  const un = d.unassigned;
+  const unSec = un.length ? `<section class="psec" aria-labelledby="na"><div class="sh"><h2 id="na">Needs a company</h2></div>
+      <p class="small mute" style="margin:0 0 10px">From a Paymo client that isn't matched yet. Pick one, and future tasks from that client go there.</p>
+      ${un.map((r, i) => `<div class="asgc"><div class="tt">${esc(r.task)}</div><div class="small mute">${esc(r.accountName)} · ${esc(r.client || r.project || 'No client')}${r.late ? ` · <span class="o">${lateTxt(r.late)}</span>` : ''}</div>
+        <div class="asg"><label class="sr" for="as-${i}">Company for ${esc(r.task)}</label><select id="as-${i}"><option value="">Choose a company…</option>${opts}</select><button class="primary" data-assign="${i}">Assign</button></div>
+        <label class="opt"><input type="checkbox" id="al-${i}" checked> Always use this for ${esc(r.client || r.project || 'this project')}</label></div>`).join('')}</section>` : '';
+  // schedule
+  const day = S.day || 'today';
+  const evRow = e => `<div class="pe1${e.end <= Date.now() && day === 'today' ? ' past' : ''}${e.personal ? ' pp' : ''}" style="--c:${coColor(e.company)}"><span class="et">${e.allDay ? 'All day' : esc(tclock(e.start))}</span><i aria-hidden="true"></i>
+    <div class="eb"><div class="tt">${esc(e.title)}</div><div class="tm"><span class="cn">${esc(e.company || e.calendar)}</span>${!e.allDay && dur(e) ? `<span class="wh">${esc(dur(e))}</span>` : ''}${e.location ? `<span class="wh">${esc(e.location)}</span>` : ''}${d.next && e.start === d.next.start && e.title === d.next.title && day === 'today' ? `<span class="pl nx">Next · ${esc(inMin(e.start))}</span>` : ''}</div></div></div>`;
+  let sched;
+  if (day === 'week') {
+    const days = []; for (let k = 0; k < 7; k++) { const dt = new Date(d.today + 'T12:00:00Z'); dt.setUTCDate(dt.getUTCDate() + k); days.push(dt.toISOString().slice(0, 10)); }
+    sched = days.map(x => { const L = eventsOn(x); return L.length ? `<div class="dh">${esc(k0(x, d))}</div>${L.map(evRow).join('')}` : ''; }).join('') || '<div class="none">Nothing on the calendar this week.</div>';
+  } else {
+    const L = eventsOn(day === 'today' ? d.today : d.tomorrow);
+    sched = L.length ? L.map(evRow).join('') : `<div class="none">Nothing on the calendar ${day}.</div>`;
+  }
+  // companies
+  const coTile = c => { const unread = c.inboxes.reduce((n, b) => n + b.unread, 0), emails = c.inboxes.map(b => b.email), asked = c.inboxes.some(b => b.asked), stale = c.inboxes.some(b => b.stale);
+    return `<div class="pco" style="--c:${coColor(c.name)}"><div class="nm">${esc(c.name)}</div>
+      <div class="small"><b>${c.today}</b> today · ${c.overdue ? `<b class="o">${c.overdue} late</b>` : '0 late'} · ${c.inboxes.length ? `<b class="bl">${unread}</b> unread${stale ? ' <span class="pl late">Not reporting</span>' : ''}` : 'no Gmail'}</div>
+      <div class="acts">${c.inboxes.length ? `<button class="ib${asked ? ' on' : ''}" data-ask="${esc(emails.join(','))}" aria-label="Refresh ${esc(c.name)} Gmail" title="Refresh Gmail">${ICON_REFRESH}</button>` : isAdmin() ? `<button class="lgm" data-gmail="${esc(c.name)}">+ Gmail</button>` : ''}
+      ${c.muse ? `<a class="ib" href="${esc(c.muse)}" target="_blank" rel="noopener" aria-label="Open ${esc(c.name)} Muse AI chat" title="Muse AI chat">${ICON_CHAT}</a>` : ''}</div></div>`; };
+  const loose = d.looseInboxes.length ? `<section class="psec"><div class="sh"><h2>Other inboxes</h2></div><p class="small mute" style="margin:0 0 8px">Not linked to a company yet.${isAdmin() ? ' Link them in <a href="#" data-go="settings">Settings</a>.' : ''}</p>
+      ${d.looseInboxes.map(b => `<div class="lrow"><span>${esc(b.email)}</span><span><b class="bl">${b.unread}</b> unread</span></div>`).join('')}</section>` : '';
+  const pb = p.box;
+  const pRow = x => `<div class="ptr"><div class="pcb"><div class="tt">${esc(x.task)}</div><div class="tm">${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : `<span class="pl g">${x.when === 'tomorrow' ? 'Tomorrow' : x.noDate ? 'No date' : 'Today'}</span>`}</div></div>${src(x)}</div>`;
+  return `<div class="ph">
+    <header class="phh"><div class="r1"><h1>${esc(dayLabel(d.today).replace(/^(\w+), /, '$1, '))}</h1><span class="up"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>Updated ${esc(tclock(Math.max(d.sync.last, d.sync.gmail)))}</span></div>
+      <div class="rb"><button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span>Gmail</span></button><button id="b-ra" class="primary" aria-label="Refresh all">${ICON_REFRESH}<span>All</span></button></div></header>
+    ${noteHtml()}${setupMsg}${errs}${old}
+    <div class="lbl">WORK</div>
+    <div class="g3">${stat(t.overdue, 'Overdue', t.overdue ? 'red' : '')}${stat(t.today, 'Due today')}${stat(t.tomorrow, 'Tomorrow')}</div>
+    <div class="g2">${stat(t.meetings, t.meetings === 1 ? 'Meeting' : 'Meetings', '', t.nextMeeting ? 'Next ' + esc(tclock(t.nextMeeting)) : 'None left today')}${stat(t.unread, 'Unread', 'bl', plural(t.inboxes, 'work inbox').replace('inboxs', 'inboxes'))}</div>
+    <div class="seg" role="group" aria-label="Which tasks">${W.map(x => `<button data-when="${x[0]}" aria-pressed="${w === x[0]}" class="${w === x[0] ? 'on ' + x[2] : ''}">${x[1]} <span>${d.tasks.filter(y => y.when === x[0]).length}</span></button>`).join('')}</div>
+    <div class="chips3" role="group" aria-label="Filter by company">${chips.map(c => `<button data-cof="${esc(c[0])}" aria-pressed="${f === c[0]}" class="${f === c[0] ? 'on' : ''}">${esc(c[0])} ${c[1]}</button>`).join('')}</div>
+    <div class="plist">${tasksHtml}</div>
+    ${unSec}
+    <section class="psec" aria-labelledby="sc"><div class="sh"><h2 id="sc">Schedule</h2><span class="small mute">All calendars</span></div>
+      <div class="seg sm" role="group" aria-label="Which days">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Week']].map(x => `<button data-day="${x[0]}" aria-pressed="${day === x[0]}" class="${day === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
+      <div class="plist2">${sched}</div></section>
+    <div class="pcos">${cos.map(coTile).join('')}</div>
+    ${loose}
+    <section class="pper" aria-labelledby="pe"><div class="sh"><h2 id="pe">${ICON_HOME}Personal</h2><span>Not in work totals</span></div>
+      <div class="g3">${stat(p.today, 'Tasks today')}${stat(p.overdue, 'Overdue', p.overdue ? 'o' : '')}${stat(pb ? pb.unread : '–', 'Unread', 'g')}</div>
+      ${p.tasks.length ? p.tasks.map(pRow).join('') : `<div class="none">${pb ? 'No personal tasks due.' : 'Your personal Gmail (' + esc(p.email) + ') isn’t linked yet.'}</div>`}
+      ${pb ? `<div class="lrow"><span>${ICON_MAIL} ${esc(pb.email)}</span><button class="ib${pb.asked ? ' on' : ''}" data-ask="${esc(pb.email)}" aria-label="Refresh personal Gmail">${ICON_REFRESH}</button></div>` : isAdmin() ? `<button class="lgm wide" data-gmail="">+ Link personal Gmail</button>` : ''}
+    </section>
+    <div class="links">${isAdmin() ? '<a href="#" data-go="settings">Settings</a> · ' : ''}<a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div>
+  </div>`;
+}
+function k0(x, d){ return x === d.today ? 'Today' : x === d.tomorrow ? 'Tomorrow' : dayLabel(x); }
 function homeView(){
   const d = S.data.dash;
   if (!d) return spinner();
-  const t = d.totals, cos = d.companies;
-  const opts = cos.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
-  const setupMsg = !d.connected ? `<div class="msg info">No Paymo account is connected yet. ${isAdmin() ? '<a href="#" data-go="settings">Connect one in Settings</a>.' : 'Ask the admin to connect one.'}</div>` : '';
-  const errs = d.sync.errors.length ? `<div class="msg err">Last sync had a problem: ${esc(d.sync.errors.join(' · '))}</div>` : '';
-  const un = d.unassigned;
-  const unSec = un.length ? `<section aria-labelledby="na">
-      <div class="sechead"><h2 id="na" style="margin:0">Needs a company</h2><p>These came from a Paymo client that isn't matched to a company yet. Pick one, and future tasks from that client go there automatically.</p></div>
-      <div class="tblbox warn"><table class="stack" style="min-width:700px"><thead><tr><th style="width:30%">Task</th><th style="width:28%">From</th><th style="width:42%">Assign to</th></tr></thead><tbody>
-      ${un.map((r, i) => `<tr><th scope="row">${esc(r.task)}<div style="margin-top:4px">${dueBadge(r)}</div></th>
-        <td class="soft">${esc(r.accountName)} · ${esc(r.client || r.project || 'No client')}${r.client && r.project ? `<div class="small mute">${esc(r.project)}</div>` : ''}</td>
-        <td><div class="asg"><label class="sr" for="as-${i}">Company for ${esc(r.task)}</label><select id="as-${i}"><option value="">Choose a company…</option>${opts}</select><button class="primary" data-assign="${i}">Assign</button></div>
-        <label class="opt"><input type="checkbox" id="al-${i}" checked> Always use this for ${esc(r.client || r.project || 'this project')}</label></td></tr>`).join('')}
-      </tbody></table></div></section>` : '';
-  const loose = d.looseInboxes.length ? `<section><div class="sechead"><h2 style="margin:0">Other inboxes</h2><p>Not linked to a company yet.${isAdmin() ? ' Link them in <a href="#" data-go="settings">Settings</a>.' : ''}</p></div>
-      <div class="card">${d.looseInboxes.map(inboxRow).join('')}</div></section>` : '';
-  const late = t.oldestLate ? 'Oldest is ' + plural(t.oldestLate, 'day') + ' late' : 'Nothing late';
-  return `<div class="top"><div><p class="eyebrow">${esc(dhead(d.today))}</p><h1>${hello()}${S.me.name && S.me.name !== 'Owner' ? ', ' + esc(S.me.name.split(' ')[0]) : ''}</h1></div>
-      <div class="tools"><span class="small mute">Paymo updated ${esc(tclock(d.sync.last))} · auto every 15 min</span>
-      <button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span><span class="lg">Refresh </span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span><span class="lg">Refresh </span>Gmail</span></button><button id="b-ra" class="primary" aria-label="Refresh all">${ICON_REFRESH}<span><span class="lg">Refresh </span>All</span></button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}<button class="ver" data-go="${isAdmin() ? 'settings' : 'home'}">v${esc(PAGE_VERSION)}</button></div></div>
-    ${noteHtml()}${setupMsg}${errs}
-    <section aria-label="Totals"><div class="tiles">
-      ${tile('Due today', t.today, 'Both Paymo accounts')}
-      ${tile('Overdue', t.overdue, late, t.overdue ? 'red' : '')}
-      ${tile('Needs a company', t.unassigned, t.unassigned ? 'Assign below' : 'All sorted')}
-      ${tile('Unread emails', t.unread, plural(d.inboxCount, 'Gmail account'), 'blu')}
-    </div></section>
-    <section aria-labelledby="co"><div class="sechead" style="flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:baseline"><h2 id="co" style="margin:0">Companies</h2><span class="small mute">Click a company to filter your tasks below</span></div><div class="cos">${cos.map(coCard).join('')}</div></section>
-    ${taskSection(d)}
-    ${unSec}
-    ${loose}`;
+  return isTV() ? tvView(d) : phoneView(d);
 }
 function bindHome(){
-  $$('[data-cof]').forEach(b => b.onclick = () => {
-    const v = b.dataset.cof, fromTile = b.classList.contains('pick');
-    S.coFilter = fromTile && S.coFilter === v ? 'All' : v; render();
-    if (fromTile) { const tk = $('#tk'); if (tk && tk.scrollIntoView) tk.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-  });
+  document.body.classList.toggle('tvmode', !!S.data.dash && isTV());
+  if (isTV()) { (window.requestAnimationFrame || setTimeout)(fitLists); setTimeout(fitLists, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLists); }
+  $$('[data-mode]').forEach(a => a.onclick = e => { e.preventDefault(); set('dd_mode', a.dataset.mode === 'tv' ? 'tv' : (window.innerWidth >= 1200 ? 'phone' : '')); render(); window.scrollTo(0, 0); });
+  $$('[data-when]').forEach(b => b.onclick = () => { S.when = b.dataset.when; S.coFilter = 'All'; render(); });
+  $$('[data-day]').forEach(b => b.onclick = () => { S.day = b.dataset.day; render(); });
+  $$('[data-cof]').forEach(b => b.onclick = () => { S.coFilter = b.dataset.cof; render(); });
   $$('[data-ask]').forEach(b => b.onclick = () => run(b, async () => {
     const list = b.dataset.ask.split(',').filter(Boolean);
     for (const email of list) await call('askInbox', { email });
     flash = { text: `Asked ${list.join(', ')} for fresh counts. They show up within about a minute.`, kind: 'ok' };
-    S.data.dash = await call('dashboard'); render();
-    clearTimeout(S.askTimer);
-    S.askTimer = setTimeout(async () => { if (S.view === 'home') { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000);
+    S.data.dash = await call('dashboard'); render(); later();
   }));
   $$('[data-gmail]').forEach(b => b.onclick = () => run(b, () => copyReporter(b.dataset.gmail)));
-  const later = () => { clearTimeout(S.askTimer); S.askTimer = setTimeout(async () => { if (S.view === 'home' && S.me) { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000); };
-  const gmailText = n => n ? `Asked ${plural(n, 'Gmail account')} for fresh counts. They update within about a minute.` : 'No Gmail account is linked yet.';
+  const gmailText = n => n ? `Asked ${plural(n, 'Gmail account')} for fresh counts, calendars and Google Tasks. They update within about a minute.` : 'No Gmail account is linked yet.';
   const rp = $('#b-rp'); if (rp) rp.onclick = () => run(rp, async () => { S.data.dash = await call('refreshPaymo'); flash = { text: 'Paymo tasks updated.', kind: 'ok' }; render(); });
   const rg = $('#b-rg'); if (rg) rg.onclick = () => run(rg, async () => { S.data.dash = await call('refreshGmail'); flash = { text: gmailText(S.data.dash.asked), kind: 'ok' }; render(); if (S.data.dash.asked) later(); });
   const ra = $('#b-ra'); if (ra) ra.onclick = () => run(ra, async () => { S.data.dash = await call('refreshAll'); const n = S.data.dash.asked; flash = { text: 'Paymo tasks updated. ' + gmailText(n), kind: 'ok' }; render(); if (n) later(); });
@@ -494,6 +691,10 @@ function bindHome(){
     });
   });
 }
+function later(){ clearTimeout(S.askTimer); S.askTimer = setTimeout(async () => { if (S.view === 'home' && S.me) { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000); }
+let lastTV = null;
+window.addEventListener('resize', () => { if (S.view !== 'home' || !S.data.dash) return; const tv = isTV(); if (tv !== lastTV) { lastTV = tv; render(); } else if (tv) fitLists(); });
+setInterval(tick, 10000);
 
 // ---------------- settings ----------------
 function subnav(){
@@ -527,16 +728,19 @@ function settingsView(){
       <div class="ctrls" style="margin-top:10px"><button type="button" id="b-coadd">Add a company</button><button class="primary" id="b-cosave">Save companies</button></div></form></div>
 
     <div class="card"><h2>Gmail accounts</h2>
-      ${s.inboxes.length ? `<div class="list">${s.inboxes.map(b => `<div class="item"><div class="grow"><b>${esc(b.email)}</b><div class="small mute">${b.unread} unread · reported ${esc(ago(b.checked))}</div></div>
+      <form id="f-pem" class="row" style="margin-bottom:6px"><div><label for="pem">Personal Gmail</label><input id="pem" type="email" autocomplete="off" value="${esc(s.personal)}"></div><button id="b-pem">Save</button></form>
+      <p class="small mute" style="margin-top:0">Its unread count, calendar and Google Tasks show in the green Personal section and stay out of the work totals.</p>
+      ${s.inboxes.length ? `<div class="list">${s.inboxes.map(b => `<div class="item"><div class="grow"><b>${esc(b.email)}</b><div class="small mute">${b.email === s.personal ? '<b class="g">Personal</b> · ' : ''}${b.unread} unread · reported ${esc(ago(b.checked))}${(s.oldScripts || []).indexOf(b.email) >= 0 ? ' · <span class="o">old script: copy the new one to get calendar and Google Tasks</span>' : ''}${b.note ? ' · ' + esc(b.note) : ''}</div></div>
         <div class="ctrls"><select data-ibx="${esc(b.email)}" aria-label="Company for ${esc(b.email)}">${coOpts(b.company)}</select>${S.confirm === 'ibx:' + b.email ? `<button class="danger" data-ibxrm2="${esc(b.email)}">Yes, remove</button><button data-cancel="1">Keep</button>` : `<button class="danger" data-ibxrm="${esc(b.email)}">Remove</button>`}</div></div>`).join('')}</div>` : '<p class="mute">No Gmail account has reported yet.</p>'}
       <h3 style="margin-top:16px">Add a Gmail account</h3>
       <ol class="steps small">
         <li>Open <b>script.google.com</b> signed in as that Gmail account and click <b>New project</b>.</li>
         <li>Delete what's there and paste the reporter script (button below), then save.</li>
+        <li>For Google Tasks: click the <b>+</b> next to <b>Services</b>, pick <b>Google Tasks API</b>, and click <b>Add</b>.</li>
         <li>Pick <b>setup</b> in the function list, click <b>Run</b>, and approve. It shows up here within a minute and then every 15 minutes.</li>
       </ol>
       <div class="ctrls"><button class="primary" id="b-rep">Copy the reporter script</button>${S.confirm === 'secret' ? `<button class="danger" id="b-secret2">Yes, make a new secret</button><button data-cancel="1">Keep</button>` : `<button id="b-secret">New secret…</button>`}</div>
-      <p class="small mute">The script sends only the unread count, never email content. A new secret stops every reporter until you paste the script again.</p>
+      <p class="small mute">The script sends the unread count, calendar events for the next 7 days and open Google Tasks. Never email content. A new secret stops every reporter until you paste the script again.</p>
       <textarea id="rep" class="sr" aria-hidden="true" tabindex="-1"></textarea></div>
 
     ${s.rules.length ? `<div class="card"><h2>Assigned Paymo clients</h2><div class="list">${s.rules.map(r => `<div class="item"><div class="grow"><b>${esc(r.name)}</b> → ${esc(r.company)}<div class="small mute">${esc(r.accountName)} · ${esc(r.key.split(':')[0])} · ${esc(r.setBy)} · ${esc(r.setAt)}</div></div><button class="danger" data-rulerm="${esc(r.account)}|${esc(r.key)}">Remove</button></div>`).join('')}</div></div>` : ''}
@@ -564,6 +768,7 @@ function bindSettings(){
   const sc = $('#b-secret'); if (sc) sc.onclick = () => { S.confirm = 'secret'; render(); };
   const sc2 = $('#b-secret2'); if (sc2) sc2.onclick = () => run(sc2, async () => { S.confirm = null; done(await call('newSecret'), 'New secret made. Paste the reporter script into each Gmail account again.'); });
   const rp = $('#b-rep'); if (rp) rp.onclick = () => run(rp, () => copyReporter(''));
+  const fp = $('#f-pem'); if (fp) fp.onsubmit = e => { e.preventDefault(); run($('#b-pem'), async () => done(await call('setPersonal', { email: $('#pem').value }), 'Personal Gmail saved.')); };
   $$('[data-gmail]').forEach(b => b.onclick = () => run(b, () => copyReporter(b.dataset.gmail)));
 }
 
@@ -623,7 +828,7 @@ async function start(){
   try { S.me = await call('whoami'); render(); load('home'); }
   catch(e){ if (!S.me) render(); }
 }
-setInterval(() => { if (S.me && S.view === 'home' && !S.busy && document.visibilityState === 'visible' && !document.activeElement.matches('input,select,textarea')) load('home'); }, 300000);
+setInterval(() => { if (S.me && S.view === 'home' && !S.busy && document.visibilityState === 'visible' && !document.activeElement.matches('input,select,textarea')) load('home'); }, 120000);
 start();
 }
 </script>

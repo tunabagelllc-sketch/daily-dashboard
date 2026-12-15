@@ -13,6 +13,14 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 - **History:** one row a day with the totals, in the History tab.
 - **Logins:** email + 6-digit PIN, 90 days per device, same as Paymo Unbilled.
 
+## 2.0: TV view, Google Tasks, calendar, personal
+
+- **TV view** (any screen 1200 px wide or more, or "TV view" at the bottom of the phone page): one full screen, nothing to click, refreshes itself every 2 minutes. Lists that don't fit end with "+ N more".
+- **Google Tasks** from every linked Gmail account show with the Paymo tasks, under that inbox's company. Undated ones show under Today. Each task has a button that opens it in Paymo or Google Tasks so you can mark it done.
+- **Calendar:** events from every linked Google account, today through 7 days out. The same meeting on two calendars shows once.
+- **Personal:** the personal Gmail (Settings → Gmail accounts → Personal Gmail) gets its own green section. Its unread count, calendar and Google Tasks never count in the work totals.
+- Each Gmail account needs **reporter.gs version 2** pasted again, plus the Google Tasks API service (Services + → Google Tasks API → Add). Settings marks accounts still on the old script.
+
 ## Files
 
 | File | What it is |

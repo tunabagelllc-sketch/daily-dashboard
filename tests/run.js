@@ -180,4 +180,34 @@ r = api('dashboard', { token: 'x'.repeat(50) });
 ok(r.auth, 'bad token refused');
 ok(!/Error|failed/i.test(env.sheets['Log'].slice(1).map(x => x[1]).join(' ').replace(/Paymo \d connected/g, '')), 'no errors logged');
 
+
+console.log('google tasks, calendar, personal');
+{
+  const post2 = b => { fresh(); return JSON.parse(C.doPost({ postData: { contents: JSON.stringify(Object.assign({ secret: env.props.REPORT_SECRET }, b)) } }).text); };
+  const at = (n, h) => new Date(addDays(n) + 'T' + String(h).padStart(2, '0') + ':00:00-05:00').getTime();
+  ok(post2({ email: 'yanky@mannsales.co', unread: 3, version: 2,
+    gtasks: [{ id: 'a', title: 'Work GT due', due: today, list: 'L', link: 'https://tasks.google.com/x' }, { id: 'b', title: 'Undated GT', due: '', list: 'L' },
+             { id: 'c', title: 'Far GT', due: addDays(9), list: 'L' }, { id: 'd', title: 'Bad link', due: addDays(-1), list: 'L', link: 'javascript:alert(1)' }],
+    events: [{ id: 'm1', title: 'Meeting', start: at(0, 23), end: at(0, 23) + 1800000 }, { id: 'm2', title: 'Next week', start: at(6, 10), end: at(6, 11) }, { id: 'm3', title: 'Too far', start: at(9, 10), end: at(9, 11) }] }).ok, 'v2 report with tasks and events accepted');
+  ok(post2({ email: 'bestyaakovperl@gmail.com', unread: 11, version: 2, gtasks: [{ id: 'p', title: 'Personal GT', due: today, list: 'Home' }],
+    events: [{ id: 'pe', title: 'Family dinner', start: at(0, 23), end: at(0, 23) + 3600000 }, { id: 'dup', title: 'Meeting', start: at(0, 23), end: at(0, 23) + 1800000 }] }).ok, 'personal report accepted');
+  r = api('dashboard', { token: T }); d = r.data;
+  const gt = d.tasks.filter(t => t.src === 'Google Tasks');
+  eq(gt.map(t => t.task).sort(), ['Bad link', 'Undated GT', 'Work GT due'], 'work Google Tasks due by tomorrow (and undated) listed, far ones not');
+  ok(gt.find(t => t.task === 'Undated GT').when === 'today' && gt.find(t => t.task === 'Undated GT').noDate, 'undated Google Task shows under today');
+  ok(gt.find(t => t.task === 'Bad link').link === 'https://tasks.google.com/' && gt.find(t => t.task === 'Work GT due').link === 'https://tasks.google.com/x', 'unsafe links replaced');
+  ok(gt.every(t => t.company === 'Mann Sales Agency'), 'Google Tasks take their inbox company');
+  ok(d.tasks.filter(t => t.src === 'Paymo').every(t => /^https:\/\/app\.paymoapp\.com\/#Paymo\.Tasks\//.test(t.link)), 'Paymo tasks link to Paymo');
+  ok(!d.tasks.some(t => t.task === 'Personal GT') && d.personal.tasks.length === 1 && d.personal.box.unread === 11, 'personal task and inbox kept apart');
+  ok(d.totals.unread === d.companies.reduce((n, c) => n + c.inboxes.reduce((m, b) => m + b.unread, 0), 0) + d.looseInboxes.reduce((n, b) => n + b.unread, 0), 'work unread excludes personal');
+  ok(d.events.some(e => e.title === 'Next week') && !d.events.some(e => e.title === 'Too far'), 'calendar covers today through 7 days');
+  eq(d.events.filter(e => e.title === 'Meeting').length, 1, 'same meeting on two calendars shows once');
+  ok(d.events.find(e => e.title === 'Family dinner').personal, 'personal event marked');
+  eq(d.totals.meetings, 1, 'meetings count leaves out personal events');
+  ok(post2({ email: 'yanky@mannsales.co', unread: 2, version: 2, gtasks: [], events: [] }).ok, 'empty lists clear the old ones');
+  r = api('dashboard', { token: T }); d = r.data;
+  ok(!d.tasks.some(t => t.src === 'Google Tasks') && !d.events.some(e => e.title === 'Next week') && d.events.some(e => e.title === 'Family dinner'), 'only that account was cleared');
+  r = api('getSettings', { token: T });
+  ok(r.data.personal === 'bestyaakovperl@gmail.com' && r.data.oldScripts.indexOf('yanky@mannsales.co') < 0, 'settings show personal Gmail and script versions');
+}
 console.log('\n' + pass + ' passed');

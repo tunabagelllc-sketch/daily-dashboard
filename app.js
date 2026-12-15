@@ -19,9 +19,12 @@ var App = (function () {
   var DAY = 86400000;
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
+  var PERSONAL_DEFAULT = 'bestyaakovperl@gmail.com';   // personal Gmail: shown apart, never in work totals
+  var REPORTER_VERSION = 2;               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '1.9';
+  var VERSION = '2.0';
   var UPDATES = [
+    ['2.0', 'Dec 15, 2026', 'New dark look. Full-screen TV view on big screens. Google Tasks mixed in with Paymo tasks, each with a button to open it where it lives. Calendar from every Google account. Personal Gmail, calendar and tasks shown apart and left out of the work totals.'],
     ['1.9', 'Dec 14, 2026', 'My tasks is split into Overdue, Today and Tomorrow. Tomorrow\'s tasks are pulled from Paymo too. Task lists read as cards on a phone.'],
     ['1.8', 'Dec 14, 2026', 'Three refresh buttons at the top: Refresh Paymo, Refresh Gmail (every inbox), and Refresh all.'],
     ['1.7', 'Dec 14, 2026', 'New layout: smaller company tiles, 4 per row and centered. Filter your tasks by company with the buttons above the list, or by clicking a company.'],
@@ -45,6 +48,8 @@ var App = (function () {
     'Tasks': ['Account', 'Task ID', 'Task', 'Project ID', 'Project', 'Client ID', 'Client', 'Due', 'Company', 'Matched by'],
     'Rules': ['Account', 'Key', 'Name', 'Company', 'Set by', 'Set at'],
     'Inboxes': ['Email', 'Company', 'Unread', 'Inbox', 'Checked', 'Note'],
+    'GTasks': ['Email', 'List', 'Task ID', 'Task', 'Due', 'Link'],
+    'Events': ['Email', 'Calendar', 'Event ID', 'Title', 'Start', 'End', 'All day', 'Location'],
     'History': ['Date', 'Due today', 'Overdue', 'Needs a company', 'Unread', 'Inbox'],
     'Users': ['Email', 'Name', 'Role', 'Status', 'Last login', 'Requested at', 'Approved by'],
     'Sessions': ['Token hash', 'Email', 'Created', 'Last seen', 'Expires', 'Device'],
@@ -593,7 +598,8 @@ var App = (function () {
   }
 
   function saveHistory_() {
-    var today = today_(), t = totals_(taskRows_(), inboxes_(), today);
+    var pe = personalEmail_();
+    var today = today_(), t = totals_(taskRows_(), inboxes_().filter(function (b) { return b.email !== pe; }), today);
     var h = read_('History'), row = null;
     h.rows.forEach(function (r) { if (dstr_(r.Date) === today) row = r; });
     var o = { 'Date': today, 'Due today': t.today, 'Overdue': t.overdue, 'Needs a company': t.unassigned, 'Unread': t.unread, 'Inbox': t.inbox };
@@ -601,31 +607,132 @@ var App = (function () {
     trim_('History', 800);
   }
 
+
+  // ---------- Google Tasks, calendar and the personal account ----------
+  function personalEmail_() { return norm_(props_().getProperty('PERSONAL_EMAIL') || PERSONAL_DEFAULT); }
+  function ms_(v) { var n = v instanceof Date ? v.getTime() : Number(v); return isNaN(n) ? 0 : n; }
+  function dayOf_(ms) { return Utilities.formatDate(new Date(ms), TZ, 'yyyy-MM-dd'); }
+  function addDays_(ymd, k) { var d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); }
+
+  /** Replace the rows a reporter sent last time with the ones it sent now. */
+  function replaceFor_(tab, email, rows) {
+    var keep = read_(tab).rows.filter(function (r) { return norm_(r.Email) !== email; }).map(function (r) {
+      var o = {}; T[tab].forEach(function (k) { o[k] = r[k]; }); return o;
+    });
+    replace_(tab, keep.concat(rows));
+  }
+
+  function cleanTasks_(email, list) {
+    return (list || []).slice(0, 300).map(function (t) {
+      var due = String(t.due || '').slice(0, 10), link = String(t.link || '');
+      return { 'Email': email, 'List': clean_(t.list || '', 100), 'Task ID': clean_(t.id || '', 120), 'Task': clean_(t.title || '(no title)', 300),
+               'Due': /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', 'Link': /^https:\/\/[^\s"'<>]+$/.test(link) ? link : '' };
+    });
+  }
+  function cleanEvents_(email, list) {
+    return (list || []).slice(0, 300).filter(function (e) { return ms_(e.start) > 0; }).map(function (e) {
+      var st = ms_(e.start), en = Math.max(ms_(e.end), st);
+      return { 'Email': email, 'Calendar': clean_(e.calendar || '', 100), 'Event ID': clean_(e.id || '', 200), 'Title': clean_(e.title || '(no title)', 300),
+               'Start': st, 'End': en, 'All day': !!e.allDay, 'Location': clean_(e.location || '', 200) };
+    });
+  }
+
+  function gtasks_() {
+    return read_('GTasks').rows.map(function (r) {
+      return { email: norm_(r.Email), list: String(r.List || ''), id: String(r['Task ID'] || ''), task: String(r.Task || ''), due: dstr_(r.Due), link: String(r.Link || '') };
+    }).filter(function (t) { return t.email && t.task; });
+  }
+
+  function events_() {
+    var seen = {};
+    return read_('Events').rows.map(function (r) {
+      return { email: norm_(r.Email), calendar: String(r.Calendar || ''), id: String(r['Event ID'] || ''), title: String(r.Title || ''),
+               start: ms_(r.Start), end: ms_(r.End), allDay: bool_(r['All day']), location: String(r.Location || '') };
+    }).filter(function (e) {
+      if (!e.start) return false;
+      var k = e.title.toLowerCase() + '|' + e.start + '|' + e.allDay;     // the same meeting on two calendars shows once
+      if (seen[k]) return false; seen[k] = 1; return true;
+    });
+  }
+
+  /** Every task for the lists: Paymo tasks plus Google Tasks, due tomorrow or earlier (undated Google Tasks count as today). */
+  function taskItems_(tasks, gts, today, names, coOf) {
+    var tmr = tomorrow_(today), out = [];
+    tasks.forEach(function (r) {
+      var b = bucket_(r.due, today);
+      if (b !== 'today' && b !== 'overdue' && b !== 'tomorrow') return;
+      out.push({ src: 'Paymo', key: 'p' + r.account + ':' + r.taskId, link: 'https://app.paymoapp.com/#Paymo.Tasks/' + encodeURIComponent(r.taskId),
+                 account: r.account, accountName: names[r.account] || '', taskId: r.taskId, task: r.task, project: r.project, client: r.client,
+                 where: [r.client && r.client !== r.company ? r.client : '', r.project].filter(String).join(' · '),
+                 company: r.company, due: r.due, when: b, late: b === 'overdue' ? daysLate_(r.due, today) : 0, personal: false });
+    });
+    gts.forEach(function (g) {
+      var b = g.due ? bucket_(g.due, today) : 'today';
+      if (b !== 'today' && b !== 'overdue' && b !== 'tomorrow') return;
+      var personal = coOf(g.email) === 'Personal';
+      out.push({ src: 'Google Tasks', key: 'g' + g.email + ':' + g.id, link: g.link || 'https://tasks.google.com/', email: g.email,
+                 task: g.task, where: g.list, company: personal ? '' : coOf(g.email), due: g.due, noDate: !g.due, when: b,
+                 late: b === 'overdue' ? daysLate_(g.due, today) : 0, personal: personal });
+    });
+    return out.sort(function (x, y) {
+      var dx = x.due || today, dy = y.due || today;
+      return dx < dy ? -1 : dx > dy ? 1 : x.task.localeCompare(y.task);
+    });
+  }
+
   // ---------- what the website reads ----------
   function dashboard(a, u) {
-    var today = today_(), tasks = taskRows_(), boxes = inboxes_(), cos = companies_();
+    var today = today_(), tmr = tomorrow_(today), tasks = taskRows_(), boxes = inboxes_(), cos = companies_(), pe = personalEmail_();
     var names = {}; SLOTS.forEach(function (s) { names[String(s)] = acctName_(s); });
+    var coByEmail = {}; boxes.forEach(function (b) { coByEmail[b.email] = b.company; });
+    var coOf = function (email) { return email === pe ? 'Personal' : (coByEmail[email] || ''); };
+    var items = taskItems_(tasks, gtasks_(), today, names, coOf);
+    var work = items.filter(function (t) { return !t.personal; }), mine = items.filter(function (t) { return t.personal; });
+
     var byCo = {};
     cos.forEach(function (c) { byCo[c.name] = { name: c.name, subtitle: c.subtitle, muse: c.muse, today: 0, overdue: 0, tomorrow: 0, later: 0, accounts: [], inboxes: [] }; });
-    tasks.forEach(function (r) {
-      var c = byCo[r.company]; if (!c) return;
-      var b = bucket_(r.due, today);
-      if (b === 'today') c.today++; else if (b === 'overdue') c.overdue++; else if (b === 'tomorrow') c.tomorrow++; else c.later++;
-      var an = names[r.account] || 'Paymo ' + r.account;
+    work.forEach(function (t) {
+      var c = byCo[t.company]; if (!c) return;
+      c[t.when]++;
+      var an = t.src === 'Paymo' ? (t.accountName || 'Paymo') : 'Google Tasks';
       if (c.accounts.indexOf(an) < 0) c.accounts.push(an);
     });
-    var loose = [];
+    var loose = [], personalBox = null, old = [];
     boxes.forEach(function (b) {
       var ask = Number(props_().getProperty('ask:' + b.email) || 0);
-      var v = { email: b.email, unread: b.unread, inbox: b.inbox, checked: b.checked, stale: b.stale, asked: ask && Date.now() - ask < 10 * 60000 ? ask : 0 };
-      if (byCo[b.company]) byCo[b.company].inboxes.push(v); else loose.push(v);
+      var rv = Number(props_().getProperty('rv:' + b.email) || 1);
+      if (rv < REPORTER_VERSION) old.push(b.email);
+      var v = { email: b.email, unread: b.unread, inbox: b.inbox, checked: b.checked, stale: b.stale, asked: ask && Date.now() - ask < 10 * 60000 ? ask : 0, oldScript: rv < REPORTER_VERSION };
+      if (b.email === pe) personalBox = v; else if (byCo[b.company]) byCo[b.company].inboxes.push(v); else loose.push(v);
     });
-    var list = tasks.filter(function (r) { var b = bucket_(r.due, today); return b === 'today' || b === 'overdue' || b === 'tomorrow'; })
-      .sort(function (x, y) { return x.due < y.due ? -1 : x.due > y.due ? 1 : x.task.localeCompare(y.task); })
-      .map(function (r) {
-        return { account: r.account, accountName: names[r.account] || '', taskId: r.taskId, task: r.task, project: r.project,
-                 client: r.client, company: r.company, due: r.due, late: r.due < today ? daysLate_(r.due, today) : 0, when: bucket_(r.due, today) };
-      });
+    var workBoxes = boxes.filter(function (b) { return b.email !== pe; });
+
+    // calendar: today through 7 days out
+    var now = Date.now(), last = addDays_(today, 7);
+    var events = events_().map(function (e) {
+      var personal = e.email === pe;
+      var d0 = dayOf_(e.start), d1 = e.allDay ? dayOf_(Math.max(e.start, e.end - 1000)) : d0;
+      return { title: e.title, start: e.start, end: e.end, allDay: e.allDay, location: e.location, calendar: e.calendar,
+               company: personal ? 'Personal' : (coByEmail[e.email] || ''), personal: personal, day: d0, lastDay: d1 };
+    }).filter(function (e) { return e.lastDay >= today && e.day <= last; })
+      .sort(function (x, y) { return (y.allDay - x.allDay) || (x.start - y.start); });
+    var todays = events.filter(function (e) { return !e.allDay && e.day === today; });
+    var meetings = todays.filter(function (e) { return !e.personal; });
+    var next = todays.filter(function (e) { return e.start > now; })[0] || null;
+
+    var t = { today: 0, overdue: 0, tomorrow: 0, unassigned: 0, unread: 0, inbox: 0, oldestLate: 0, meetings: meetings.length,
+              nextMeeting: (meetings.filter(function (e) { return e.start > now; })[0] || {}).start || 0, inboxes: workBoxes.length };
+    work.forEach(function (x) {
+      t[x.when]++;
+      if (x.when === 'overdue') t.oldestLate = Math.max(t.oldestLate, x.late);
+      if (!x.company) t.unassigned++;
+    });
+    workBoxes.forEach(function (b) { t.unread += b.unread; t.inbox += b.inbox; });
+
+    var p = { email: pe, box: personalBox, today: 0, overdue: 0, tomorrow: 0, oldestLate: 0, tasks: mine,
+              events: todays.filter(function (e) { return e.personal; }).length };
+    mine.forEach(function (x) { p[x.when]++; if (x.when === 'overdue') p.oldestLate = Math.max(p.oldestLate, x.late); });
+
     var unassigned = tasks.filter(function (r) { return !r.company; })
       .sort(function (x, y) { return (x.client + x.project).localeCompare(y.client + y.project) || (x.due || '9').localeCompare(y.due || '9'); })
       .map(function (r) {
@@ -634,9 +741,10 @@ var App = (function () {
       });
     var s = syncInfo_();
     var connected = SLOTS.filter(function (sl) { return !!keyOf_(sl); }).length;
-    return { today: today, tomorrow: tomorrow_(today), version: VERSION, totals: totals_(tasks, boxes, today), companies: cos.map(function (c) { return byCo[c.name]; }),
-             looseInboxes: loose, tasks: list, unassigned: unassigned, sync: { last: s.last || 0, errors: s.errors || [] },
-             connected: connected, inboxCount: boxes.length };
+    var gmailLast = 0; boxes.forEach(function (b) { gmailLast = Math.max(gmailLast, b.checked); });
+    return { today: today, tomorrow: tmr, now: now, version: VERSION, totals: t, companies: cos.map(function (c) { return byCo[c.name]; }),
+             looseInboxes: loose, tasks: work, personal: p, events: events, next: next, unassigned: unassigned,
+             sync: { last: s.last || 0, errors: s.errors || [], gmail: gmailLast }, connected: connected, inboxCount: workBoxes.length, oldScripts: old };
   }
 
   function refresh(a, u) {
@@ -729,7 +837,10 @@ var App = (function () {
         var o = { 'Email': email, 'Company': company, 'Unread': Math.max(0, Math.round(n_(b.unread))), 'Inbox': Math.max(0, Math.round(n_(b.inbox))),
                   'Checked': new Date(), 'Note': clean_(b.note || '', 200) };
         if (row) { o._row = row._row; write_(t, o); } else append_('Inboxes', o);
+        if (Array.isArray(b.gtasks)) replaceFor_('GTasks', email, cleanTasks_(email, b.gtasks));
+        if (Array.isArray(b.events)) replaceFor_('Events', email, cleanEvents_(email, b.events));
       });
+      props_().setProperty('rv:' + email, String(Math.max(1, Math.round(n_(b.version)) || 1)));
       out = { ok: true };
     } catch (err) {
       out = { ok: false, error: String(err.message || err) };
@@ -759,7 +870,17 @@ var App = (function () {
     });
     var errors = read_('Log').rows.slice(-30).reverse().map(function (r) { return { time: fmt_(r.Time), msg: String(r.Message || '') }; });
     return { slots: slots, companies: companies_(), inboxes: inboxes_(), rules: rules, secret: props_().getProperty('REPORT_SECRET') || '',
-             url: appUrl_(), sync: { last: s.last || 0, seconds: s.seconds, errors: s.errors || [] }, errors: errors, version: VERSION, updates: UPDATES };
+             url: appUrl_(), sync: { last: s.last || 0, seconds: s.seconds, errors: s.errors || [] }, errors: errors, version: VERSION, updates: UPDATES,
+             personal: personalEmail_(),
+             oldScripts: inboxes_().filter(function (b) { return Number(props_().getProperty('rv:' + b.email) || 1) < REPORTER_VERSION; }).map(function (b) { return b.email; }) };
+  }
+
+  /** Which Gmail is personal: shown apart and left out of the work totals. */
+  function setPersonal(a) {
+    var email = norm_(a.email);
+    if (!validEmail_(email)) throw new Error('Type a Gmail address.');
+    props_().setProperty('PERSONAL_EMAIL', email);
+    return getSettings();
   }
 
   function saveKey(a, me) {
@@ -828,6 +949,7 @@ var App = (function () {
   function removeInbox(a) {
     var email = norm_(a.email), t = read_('Inboxes');
     deleteRows_(t, t.rows.filter(function (r) { return norm_(r.Email) === email; }));
+    withLock_(function () { replaceFor_('GTasks', email, []); replaceFor_('Events', email, []); });
     return getSettings();
   }
 
@@ -905,7 +1027,7 @@ var App = (function () {
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
   var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
-                getSettings: getSettings, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
+                getSettings: getSettings, setPersonal: setPersonal, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
                 removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode };
 
   function api(action, args) {
