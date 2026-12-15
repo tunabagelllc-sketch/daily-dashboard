@@ -22,8 +22,9 @@ var App = (function () {
   var PERSONAL_DEFAULT = 'bestyaakovperl@gmail.com';   // personal Gmail: shown apart, never in work totals
   var REPORTER_VERSION = 2;               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.1';
+  var VERSION = '2.2';
   var UPDATES = [
+    ['2.2', 'Dec 15, 2026', 'TV link for a Raspberry Pi: boots straight into the TV view with no login. Settings shows the one command to set up the Pi. The mouse pointer hides on the TV.'],
     ['2.1', 'Dec 15, 2026', 'Settings: a step-by-step "Link a Gmail account" box. Pick the account, copy its code, follow the numbered steps. Each account shows whether it\'s up to date.'],
     ['2.0', 'Dec 15, 2026', 'New dark look. Full-screen TV view on big screens. Google Tasks mixed in with Paymo tasks, each with a button to open it where it lives. Calendar from every Google account. Personal Gmail, calendar and tasks shown apart and left out of the work totals.'],
     ['1.9', 'Dec 14, 2026', 'My tasks is split into Overdue, Today and Tomorrow. Tomorrow\'s tasks are pulled from Paymo too. Task lists read as cards on a phone.'],
@@ -374,6 +375,25 @@ var App = (function () {
     revokeSessions_(email);
     logLogin_(email, 'Removed by ' + norm_(me.Email), '');
     return listUsers();
+  }
+
+  /** A link that logs a TV (the Raspberry Pi) straight into the TV view, no PIN. Works until signed out. */
+  var TV_DEVICE = 'TV (Raspberry Pi link)';
+  function tvLink(a, me) {
+    var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''), now = new Date();
+    append_('Sessions', { 'Token hash': hash_(token), 'Email': norm_(me.Email), 'Created': now, 'Last seen': now,
+                          'Expires': new Date(now.getTime() + SESSION_DAYS * DAY), 'Device': TV_DEVICE });
+    logLogin_(norm_(me.Email), 'Made a TV link', a.device);
+    return { url: appUrl_() + '?tv=' + token, tvs: tvCount_() };
+  }
+  function tvCount_() { return read_('Sessions').rows.filter(function (r) { return r.Device === TV_DEVICE && new Date(r.Expires).getTime() > Date.now(); }).length; }
+  function tvInfo() { return { tvs: tvCount_() }; }
+  function tvSignOut(a, me) {
+    var t = read_('Sessions'), tvs = t.rows.filter(function (r) { return r.Device === TV_DEVICE; });
+    tvs.forEach(function (r) { cache_().remove('ses:' + r['Token hash']); });
+    deleteRows_(t, tvs);
+    logLogin_(norm_(me.Email), 'Signed out ' + tvs.length + ' TV link(s)', a.device);
+    return { tvs: 0 };
   }
 
   function signOutUser(a, me) {
@@ -872,7 +892,7 @@ var App = (function () {
     var errors = read_('Log').rows.slice(-30).reverse().map(function (r) { return { time: fmt_(r.Time), msg: String(r.Message || '') }; });
     return { slots: slots, companies: companies_(), inboxes: inboxes_(), rules: rules, secret: props_().getProperty('REPORT_SECRET') || '',
              url: appUrl_(), sync: { last: s.last || 0, seconds: s.seconds, errors: s.errors || [] }, errors: errors, version: VERSION, updates: UPDATES,
-             personal: personalEmail_(),
+             personal: personalEmail_(), tvs: tvCount_(),
              oldScripts: inboxes_().filter(function (b) { return Number(props_().getProperty('rv:' + b.email) || 1) < REPORTER_VERSION; }).map(function (b) { return b.email; }) };
   }
 
@@ -1008,6 +1028,13 @@ var App = (function () {
       return ContentService.createTextOutput(JSON.stringify(api(p.action, args))).setMimeType(ContentService.MimeType.JSON);
     }
     var html = fetchSrc_('index.html');
+    if (/^[a-f0-9]{64}$/.test(String(p.tv || ''))) {
+      // TV link: if it's a live session, hand it to the page and switch to the TV view.
+      var h = hash_(String(p.tv)), live = read_('Sessions').rows.some(function (r) { return r['Token hash'] === h && new Date(r.Expires).getTime() > Date.now(); });
+      var js = live ? "try{localStorage.setItem('dd_token','" + p.tv + "');localStorage.setItem('dd_mode','tv')}catch(e){}"
+                    : "try{localStorage.removeItem('dd_token')}catch(e){}";
+      html = html.replace('<div class="wrap" id="app">', '<script>' + js + '</script><div class="wrap" id="app">');
+    }
     return HtmlService.createHtmlOutput(html)
       .setTitle(NAME)
       .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
@@ -1029,7 +1056,7 @@ var App = (function () {
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
   var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
-                getSettings: getSettings, setPersonal: setPersonal, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
+                getSettings: getSettings, setPersonal: setPersonal, tvLink: tvLink, tvInfo: tvInfo, tvSignOut: tvSignOut, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
                 removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode };
 
   function api(action, args) {

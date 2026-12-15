@@ -94,6 +94,8 @@ const text = () => w.document.getElementById('app').textContent;
   $('#repfor').value = 'Personal'; $('#repfor').dispatchEvent(new w.Event('change')); await wait(80);
   ok(/var COMPANY = '';/.test($('#repcode').value) && /bestyaakovperl@gmail\.com/.test(text()), 'personal code');
   ok(/Up to date/.test(text()), 'accounts show whether their script is current');
+  $('#b-tvlink').click(); await wait(80);
+  ok(/install\.sh \| bash -s -- 'https:\/\/script\.google\.com\/macros\/s\/TEST\/exec\?tv=[a-f0-9]{64}'/.test($('#tvcmd').value), 'TV card gives the Pi command with the link');
   $$('[data-sub="users"]')[0].click(); await wait(60);
   ok(/People who can log in/.test(text()), 'users page');
 

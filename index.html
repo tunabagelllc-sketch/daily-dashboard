@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.1">
+<meta name="dd-version" content="2.2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -204,7 +204,8 @@ button svg{flex:none}
 .lbl{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--mute)}
 .lbl::after{content:"";flex:1;height:1px;background:var(--line)}
 /* TV */
-body.tvmode{overflow:hidden}
+body.tvmode{overflow:hidden;cursor:none}
+body.tvmode *{cursor:none!important}
 .tv [hidden]{display:none!important}
 .tv section,.ph section{margin:0}
 .tva .sh h2{align-self:center}
@@ -338,7 +339,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.1';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.2';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -497,7 +498,8 @@ function render(){
 }
 async function load(view){
   try {
-    if (view === 'home') { S.data.dash = await call('dashboard'); S.me.version = S.data.dash.version; }
+    if (view === 'home') { S.data.dash = await call('dashboard'); S.me.version = S.data.dash.version;
+      try { if (isTV() && S.data.dash.version !== PAGE_VERSION && !sessionStorage.getItem('dd_rl' + S.data.dash.version)) { sessionStorage.setItem('dd_rl' + S.data.dash.version, '1'); window.top.location.reload(); } } catch(e){} }
     if (view === 'settings') { S.data.settings = await call('getSettings'); S.coDraft = null; if (S.repFor && !S.repCode) S.repCode = await call('reporterCode', { company: S.repFor }); }
     if (view === 'users') S.data.users = await call('listUsers');
     if (view === 'activity') S.data.log = await call('listLoginLog');
@@ -731,6 +733,17 @@ function linkCard(s){
     </ol>
     ${st ? `<h3 style="margin:14px 0 4px">Accounts</h3>${st}` : ''}</div>`;
 }
+function tvCard(s){
+  const url = S.tvUrl || '';
+  const cmd = url ? `curl -fsSL https://raw.githubusercontent.com/tunabagelllc-sketch/daily-dashboard/main/kiosk/install.sh | bash -s -- '${url}'` : '';
+  return `<div class="card"><h2>Office TV (Raspberry Pi)</h2>
+    <p class="small mute" style="margin-top:0">A TV link opens the full-screen TV view with no PIN. Keep it private: anyone with it can see the dashboard. ${s.tvs ? `<b>${plural(s.tvs, 'TV link')} in use.</b>` : 'No TV link in use.'}</p>
+    ${url ? `<label for="tvcmd">On the Raspberry Pi, paste this into the Terminal and press Enter:</label>
+      <textarea id="tvcmd" readonly spellcheck="false" style="min-height:90px">${esc(cmd)}</textarea>
+      <div class="ctrls" style="margin-top:8px"><button class="primary" id="b-tvcopy">Copy the command</button></div>` : ''}
+    <div class="ctrls" style="margin-top:10px"><button ${url ? '' : 'class="primary"'} id="b-tvlink">${url ? 'Make another TV link' : 'Make a TV link'}</button>
+      ${s.tvs ? (S.confirm === 'tvout' ? `<button class="danger" id="b-tvout2">Yes, sign out every TV</button><button data-cancel="1">Keep</button>` : `<button class="danger" id="b-tvout">Sign out all TVs…</button>`) : ''}</div></div>`;
+}
 function settingsView(){
   const s = S.data.settings;
   if (!s) return subnav() + spinner();
@@ -741,7 +754,7 @@ function settingsView(){
       ${p.error ? `<div class="msg err">${esc(p.error)}</div>` : ''}</div>
       <div class="ctrls" style="flex:1 1 320px"><input id="k-${p.slot}" autocomplete="off" spellcheck="false" placeholder="${p.connected ? 'Paste a new key to replace it' : 'Paste the Paymo API key'}" aria-label="API key for Paymo account ${p.slot}" style="flex:1 1 200px">
       <button class="primary" data-key="${p.slot}">${p.connected ? 'Replace' : 'Connect'}</button>${p.connected ? `<button class="danger" data-unkey="${p.slot}">Disconnect</button>` : ''}</div></div>`;
-  return `${subnav()}${noteHtml()}${linkCard(s)}
+  return `${subnav()}${noteHtml()}${linkCard(s)}${tvCard(s)}
     <div class="card"><h2>Paymo accounts</h2>
       <p class="small mute" style="margin-top:0">In each Paymo account, open <b>My Account → API keys</b> and generate a key. The dashboard shows open tasks assigned to the key's owner. Keys are checked with Paymo before they're saved and never shown again.</p>
       <div class="list">${s.slots.map(slot).join('')}</div>
@@ -802,6 +815,13 @@ function bindSettings(){
     flash = okc ? { text: 'Code copied. Now do step 3.', kind: 'ok' } : { text: 'Your browser blocked copying. Tap in the box, select all, and copy.', kind: 'err' };
     render();
   });
+  const tl = $('#b-tvlink'); if (tl) tl.onclick = () => run(tl, async () => { const r = await call('tvLink'); S.tvUrl = r.url; s.tvs = r.tvs; flash = { text: 'TV link made. Copy the command for the Raspberry Pi.', kind: 'ok' }; render(); });
+  const tc = $('#b-tvcopy'); if (tc) tc.onclick = () => run(tc, async () => {
+    const t = $('#tvcmd'); let okc = false; try { await navigator.clipboard.writeText(t.value); okc = true; } catch(e){}
+    if (!okc) { t.focus(); t.select(); try { okc = document.execCommand('copy'); } catch(e){} }
+    flash = okc ? { text: 'Command copied.', kind: 'ok' } : { text: 'Copying was blocked. Tap in the box, select all, and copy.', kind: 'err' }; render(); });
+  const to = $('#b-tvout'); if (to) to.onclick = () => { S.confirm = 'tvout'; render(); };
+  const to2 = $('#b-tvout2'); if (to2) to2.onclick = () => run(to2, async () => { await call('tvSignOut'); S.confirm = null; S.tvUrl = ''; s.tvs = 0; flash = { text: 'Every TV is signed out. Make a new TV link to set one up again.', kind: 'ok' }; render(); });
   const fp = $('#f-pem'); if (fp) fp.onsubmit = e => { e.preventDefault(); run($('#b-pem'), async () => done(await call('setPersonal', { email: $('#pem').value }), 'Personal Gmail saved.')); };
   $$('[data-gmail]').forEach(b => b.onclick = () => run(b, async () => { S.repFor = b.dataset.gmail || 'Personal'; S.repCode = await call('reporterCode', { company: S.repFor }); render(); window.scrollTo(0, 0); }));
 }

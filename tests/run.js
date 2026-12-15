@@ -210,4 +210,19 @@ console.log('google tasks, calendar, personal');
   r = api('getSettings', { token: T });
   ok(r.data.personal === 'bestyaakovperl@gmail.com' && r.data.oldScripts.indexOf('yanky@mannsales.co') < 0, 'settings show personal Gmail and script versions');
 }
+
+console.log('tv link');
+{
+  r = api('tvLink', { token: T });
+  ok(r.ok && /\?tv=[a-f0-9]{64}$/.test(r.data.url) && r.data.tvs === 1, 'TV link made');
+  const tvTok = r.data.url.split('?tv=')[1];
+  fresh(); let h = C.doGet({ parameter: { tv: tvTok } }).html;
+  ok(h.indexOf("localStorage.setItem('dd_token','" + tvTok + "')") >= 0 && h.indexOf("'dd_mode','tv'") >= 0, 'TV link logs the page in and switches to TV view');
+  ok(api('dashboard', { token: tvTok }).ok, 'TV token works for the dashboard');
+  fresh(); h = C.doGet({ parameter: { tv: 'b'.repeat(64) } }).html;
+  ok(h.indexOf('dd_token\',\'b') < 0 && h.indexOf("removeItem('dd_token')") >= 0, 'unknown TV token does not log in');
+  fresh(); h = C.doGet({ parameter: { tv: "x');alert(1);//" } }).html;
+  ok(h.indexOf('alert(1)') < 0, 'odd values ignored');
+  ok(api('tvSignOut', { token: T }).ok && api('dashboard', { token: tvTok }).auth, 'signing out TVs stops the link');
+}
 console.log('\n' + pass + ' passed');

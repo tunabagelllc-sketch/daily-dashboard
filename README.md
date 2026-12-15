@@ -21,7 +21,14 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 - **Personal:** the personal Gmail (Settings → Gmail accounts → Personal Gmail) gets its own green section. Its unread count, calendar and Google Tasks never count in the work totals.
 - Each Gmail account needs **reporter.gs version 2** pasted again, plus the Google Tasks API service (Services + → Google Tasks API → Add). Settings marks accounts still on the old script.
 
-## Files
+## Office TV on a Raspberry Pi
+
+1. Flash **Raspberry Pi OS (64-bit, with desktop)** with Raspberry Pi Imager. In its settings, set the username, password and Wi-Fi.
+2. On the dashboard: **Settings → Office TV → Make a TV link → Copy the command**.
+3. On the Pi, open **Terminal**, paste the command, press Enter. It restarts and opens the TV view full screen at every power-on, with no login.
+
+`kiosk/install.sh` turns on automatic desktop login, turns off screen blanking, starts Chromium in kiosk mode (and reopens it if it closes), and restarts the Pi nightly at 4:00 AM. Undo with `bash ~/dashboard-kiosk/uninstall.sh`. **Settings → Office TV → Sign out all TVs** stops every TV link.
+
 
 | File | What it is |
 |---|---|
