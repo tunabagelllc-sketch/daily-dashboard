@@ -51,7 +51,7 @@ if errorlevel 1 (
   echo.
   echo  It didn't finish. Common fixes:
   echo   - "Could not resolve hostname": run this again and type the Pi's IP address
-  echo     instead of its name (find it in your router's list of devices).
+  echo     instead of its name. Find it in your router's list of devices.
   echo   - "Permission denied": the username or password doesn't match what you set in Imager.
   echo   - "Connection refused" or timed out: SSH wasn't turned on in Imager, or the Pi
   echo     isn't on the network yet. Wait a minute after it boots and try again.
