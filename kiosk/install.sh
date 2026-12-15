@@ -83,6 +83,7 @@ UN
 chmod +x "$DIR/uninstall.sh"
 
 echo
-echo "Done. Restarting in 10 seconds... (press Ctrl+C to stop)"
-sleep 10
-sudo reboot
+echo "Done. The Pi restarts in 10 seconds and then opens the dashboard on the TV."
+# Scheduled outside this session, so it still happens when this runs over SSH from a PC.
+sudo systemd-run --on-active=10 /bin/systemctl reboot >/dev/null 2>&1 || sudo shutdown -r +1 >/dev/null 2>&1 || true
+exit 0

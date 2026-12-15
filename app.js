@@ -22,8 +22,9 @@ var App = (function () {
   var PERSONAL_DEFAULT = 'bestyaakovperl@gmail.com';   // personal Gmail: shown apart, never in work totals
   var REPORTER_VERSION = 2;               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.2';
+  var VERSION = '2.3';
   var UPDATES = [
+    ['2.3', 'Dec 15, 2026', 'Office TV: "Copy just the link" for setting up the Pi from a PC with the setup file.'],
     ['2.2', 'Dec 15, 2026', 'TV link for a Raspberry Pi: boots straight into the TV view with no login. Settings shows the one command to set up the Pi. The mouse pointer hides on the TV.'],
     ['2.1', 'Dec 15, 2026', 'Settings: a step-by-step "Link a Gmail account" box. Pick the account, copy its code, follow the numbered steps. Each account shows whether it\'s up to date.'],
     ['2.0', 'Dec 15, 2026', 'New dark look. Full-screen TV view on big screens. Google Tasks mixed in with Paymo tasks, each with a button to open it where it lives. Calendar from every Google account. Personal Gmail, calendar and tasks shown apart and left out of the work totals.'],

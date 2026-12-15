@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.2">
+<meta name="dd-version" content="2.3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -339,7 +339,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.2';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.3';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -740,7 +740,8 @@ function tvCard(s){
     <p class="small mute" style="margin-top:0">A TV link opens the full-screen TV view with no PIN. Keep it private: anyone with it can see the dashboard. ${s.tvs ? `<b>${plural(s.tvs, 'TV link')} in use.</b>` : 'No TV link in use.'}</p>
     ${url ? `<label for="tvcmd">On the Raspberry Pi, paste this into the Terminal and press Enter:</label>
       <textarea id="tvcmd" readonly spellcheck="false" style="min-height:90px">${esc(cmd)}</textarea>
-      <div class="ctrls" style="margin-top:8px"><button class="primary" id="b-tvcopy">Copy the command</button></div>` : ''}
+      <div class="ctrls" style="margin-top:8px"><button class="primary" id="b-tvcopy">Copy the command</button><button id="b-tvlinkcopy">Copy just the link</button></div>
+      <p class="small mute">Setting up from your PC with the Office TV setup file? It asks for the link: use <b>Copy just the link</b>.</p>` : ''}
     <div class="ctrls" style="margin-top:10px"><button ${url ? '' : 'class="primary"'} id="b-tvlink">${url ? 'Make another TV link' : 'Make a TV link'}</button>
       ${s.tvs ? (S.confirm === 'tvout' ? `<button class="danger" id="b-tvout2">Yes, sign out every TV</button><button data-cancel="1">Keep</button>` : `<button class="danger" id="b-tvout">Sign out all TVs…</button>`) : ''}</div></div>`;
 }
@@ -820,6 +821,10 @@ function bindSettings(){
     const t = $('#tvcmd'); let okc = false; try { await navigator.clipboard.writeText(t.value); okc = true; } catch(e){}
     if (!okc) { t.focus(); t.select(); try { okc = document.execCommand('copy'); } catch(e){} }
     flash = okc ? { text: 'Command copied.', kind: 'ok' } : { text: 'Copying was blocked. Tap in the box, select all, and copy.', kind: 'err' }; render(); });
+  const tlc = $('#b-tvlinkcopy'); if (tlc) tlc.onclick = () => run(tlc, async () => {
+    let okc = false; try { await navigator.clipboard.writeText(S.tvUrl); okc = true; } catch(e){}
+    if (!okc) { const t = $('#rep'); t.value = S.tvUrl; t.select(); try { okc = document.execCommand('copy'); } catch(e){} }
+    flash = okc ? { text: 'TV link copied.', kind: 'ok' } : { text: 'Copying was blocked. Copy the part of the command that starts with https:// and ends before the last quote.', kind: 'err' }; render(); });
   const to = $('#b-tvout'); if (to) to.onclick = () => { S.confirm = 'tvout'; render(); };
   const to2 = $('#b-tvout2'); if (to2) to2.onclick = () => run(to2, async () => { await call('tvSignOut'); S.confirm = null; S.tvUrl = ''; s.tvs = 0; flash = { text: 'Every TV is signed out. Make a new TV link to set one up again.', kind: 'ok' }; render(); });
   const fp = $('#f-pem'); if (fp) fp.onsubmit = e => { e.preventDefault(); run($('#b-pem'), async () => done(await call('setPersonal', { email: $('#pem').value }), 'Personal Gmail saved.')); };
