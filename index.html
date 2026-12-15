@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.3">
+<meta name="dd-version" content="2.4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -191,6 +191,13 @@ button svg{flex:none}
 .steps2 .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--brand2);color:var(--brand);font-weight:700;display:flex;align-items:center;justify-content:center}
 .steps2 textarea{min-height:150px;font-size:12px}
 .steps2 select{max-width:420px}
+.tvh .tl{display:flex;flex-direction:column;gap:.35em}
+.wx{display:flex;align-items:center;gap:1.4em;background:var(--card);border:1px solid var(--line);border-radius:1em;padding:.6em 1.25em}
+.wx .wn{display:flex;align-items:center;gap:.75em}.wx .wn svg{width:3.5em;height:3.5em}.wx .wn b{display:block;font-size:2.75em;line-height:1}.wx .wn span{color:var(--mute);font-size:.9em}
+.wx .wd{display:flex;flex-direction:column;gap:.2em;padding-right:1.1em;border-right:1px solid var(--line)}.wx .wd b{font-size:1.05em}.wx .wd span{color:var(--mute);font-size:.95em}.wx .wd i{font-style:normal;font-weight:700;color:var(--ink)}
+.wx .wh{display:flex;gap:.6em}.wx .wh div{display:flex;flex-direction:column;align-items:center;gap:.2em;min-width:3.2em}.wx .wh span{font-size:.85em;color:var(--mute)}.wx .wh svg{width:1.4em;height:1.4em}.wx .wh b{font-size:1.05em}.wx .wh small{font-size:.75em;color:var(--brand);min-height:1em}
+.wxp{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px}
+.wxp b{font-size:22px}.wxp span{color:var(--mute)}.wxp .wxh{flex-basis:100%;font-size:12px}
 .vfoot{text-align:center;font-size:13px;color:var(--mute);padding:18px 0 4px}.vfoot a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}h1{font-size:23px}.tile .n{font-size:30px}.card{padding:14px}.row>*{flex-basis:100%}}
 /* ---- 2.0: dark look, TV view and phone view ---- */
@@ -339,7 +346,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.3';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.4';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -522,6 +529,34 @@ function dur(e){ const m = Math.round((e.end - e.start) / 60000); return m <= 0 
 function inMin(ms){ const m = Math.max(0, Math.round((ms - Date.now()) / 60000)); return m < 60 ? 'in ' + m + ' min' : 'in ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
 function eventsOn(day){ return (S.data.dash.events || []).filter(e => e.day <= day && e.lastDay >= day); }
 
+function wxIcon(k, px){
+  const sun = '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>';
+  const cloud = '<path d="M7 19h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-1.4A4.6 4.6 0 0 0 7 19z"/>';
+  const P = {
+    sun: `<g stroke="#F2C14E">${sun}</g>`,
+    moon: '<path stroke="#C9D1DC" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+    partly: '<g stroke="#F2C14E"><circle cx="9" cy="9" r="3.2"/><path d="M9 2.5v1.5M2.5 9H4M4.4 4.4l1 1M13.6 4.4l-1 1"/></g><path stroke="#C9D1DC" fill="var(--card)" d="M10 20h8.5a3.5 3.5 0 0 0 0-7 4.5 4.5 0 0 0-8.6-1.2A3.6 3.6 0 0 0 10 20z"/>',
+    partlynight: '<path stroke="#C9D1DC" d="M13 6.5A5 5 0 0 1 6.5 13 5 5 0 1 0 13 6.5z"/><path stroke="#C9D1DC" fill="var(--card)" d="M10 20h8.5a3.5 3.5 0 0 0 0-7 4.5 4.5 0 0 0-8.6-1.2A3.6 3.6 0 0 0 10 20z"/>',
+    cloud: `<g stroke="#C9D1DC">${cloud}</g>`,
+    fog: '<path stroke="#C9D1DC" d="M4 10h16M6 14h12M4 18h16M7 6h10"/>',
+    rain: `<g stroke="#C9D1DC"><path d="M7 15h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-1.4A4.6 4.6 0 0 0 7 15z"/></g><path stroke="#7FA6FF" d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/>`,
+    snow: `<g stroke="#C9D1DC"><path d="M7 15h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-1.4A4.6 4.6 0 0 0 7 15z"/></g><path stroke="#E8EEF7" d="M9 19h.01M13 20h.01M17 19h.01M11 22h.01M15 22h.01"/>`,
+    storm: `<g stroke="#C9D1DC"><path d="M7 15h10.5a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.6-1.4A4.6 4.6 0 0 0 7 15z"/></g><path stroke="#F2C14E" d="M13 14l-2 4h3l-2 4"/>`
+  };
+  return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.cloud}</svg>`;
+}
+function wxTV(w){
+  if (!w) return '';
+  return `<section class="wx" aria-label="Weather in ${esc(w.place)}">
+    <div class="wn">${wxIcon(w.icon, 56)}<div><b>${w.temp}°</b><span>${esc(w.place)}</span></div></div>
+    <div class="wd"><b>${esc(w.text)}</b><span>Feels like ${w.feels}° · Wind ${w.wind} mph</span><span>High <i>${w.high}°</i> · Low <i>${w.low}°</i></span></div>
+    <div class="wh">${w.hours.map(h => `<div><span>${esc(h.t)}</span>${wxIcon(h.icon, 22)}<b>${h.temp}°</b><small>${h.pop >= 20 ? h.pop + '%' : ''}</small></div>`).join('')}</div></section>`;
+}
+function wxPhone(w){
+  if (!w) return '';
+  return `<div class="wxp" aria-label="Weather in ${esc(w.place)}">${wxIcon(w.icon, 30)}<b>${w.temp}°</b><span>${esc(w.text)} · H ${w.high}° L ${w.low}°${w.pop >= 30 ? ' · ' + w.pop + '% rain' : ''}</span>
+    <span class="wxh">${w.hours.slice(0, 3).map(h => `${esc(h.t)} ${h.temp}°`).join(' · ')}</span></div>`;
+}
 // ---- TV: one full screen, nothing to click ----
 function tvView(d){
   const t = d.totals, p = d.personal, now = Date.now();
@@ -545,8 +580,9 @@ function tvView(d){
   const pTask = x => `<div class="it pt"><i aria-hidden="true"></i><span class="tt">${esc(x.task)}</span><span class="pl">${esc(x.src)}</span>${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : `<span class="pl g">${x.when === 'tomorrow' ? 'Tomorrow' : x.noDate ? 'No date' : 'Today'}</span>`}</div>`;
   const pb = p.box;
   return `<div class="tv">
-    <header class="tvh"><div><span class="clk" id="clk">${esc(tclock(now))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
-      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : ''}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} · <a href="#" data-mode="phone">Phone view</a></div></header>
+    <header class="tvh"><div class="tl"><div><span class="clk" id="clk">${esc(tclock(now))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
+      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} · <a href="#" data-mode="phone">Phone view</a></div></div>
+      ${wxTV(d.weather)}</header>
     <div class="tvb">
       <main class="tvw">
         <div class="lbl">WORK</div>
@@ -643,6 +679,7 @@ function phoneView(d){
   const pRow = x => `<div class="ptr"><div class="pcb"><div class="tt">${esc(x.task)}</div><div class="tm">${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : `<span class="pl g">${x.when === 'tomorrow' ? 'Tomorrow' : x.noDate ? 'No date' : 'Today'}</span>`}</div></div>${src(x)}</div>`;
   return `<div class="ph">
     <header class="phh"><div class="r1"><h1>${esc(dayLabel(d.today).replace(/^(\w+), /, '$1, '))}</h1><span class="up"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>Updated ${esc(tclock(Math.max(d.sync.last, d.sync.gmail)))}</span></div>
+      ${wxPhone(d.weather)}
       <div class="rb"><button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span>Gmail</span></button><button id="b-ra" class="primary" aria-label="Refresh all">${ICON_REFRESH}<span>All</span></button></div></header>
     ${noteHtml()}${setupMsg}${errs}${old}
     <div class="lbl">WORK</div>

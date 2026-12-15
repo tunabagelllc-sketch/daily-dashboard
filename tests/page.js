@@ -13,7 +13,7 @@ const A = (p, w) => ({
   projects: { projects: [{ id: 11, name: 'Campaign', client_id: 1 }, { id: 12, name: 'Issue', client_id: 2 }] },
   clients: { clients: [{ id: 1, name: 'Acme Dental' }, { id: 2, name: 'Fleishigs' }] }
 }[p] || {});
-const env = makeEnv({ paymo: { accounts: { 'KEY-AAAAAAAAAA': A } }, srcDir: path.join(__dirname, '..') });
+const env = makeEnv({ paymo: { accounts: { 'KEY-AAAAAAAAAA': A } }, srcDir: path.join(__dirname, '..'), weather: require('./wxfix') });
 const C = env.ctx;
 const fresh = () => vm.runInContext('delete App', C);
 const api = (a, args) => { fresh(); return C.api(a, args); };
@@ -63,6 +63,7 @@ const text = () => w.document.getElementById('app').textContent;
   ok($$('.plist .pc').length === 1 && /Call the bank/.test($('.plist').textContent) === false || $$('.plist .pc').length >= 1, 'company filter works');
   $('[data-when="tomorrow"]').click(); await wait(20);
   ok(/Plan ahead/.test($('.plist').textContent), 'Tomorrow group');
+  ok($('.wxp') && /38°/.test($('.wxp').textContent) && /H 44° L 31°/.test($('.wxp').textContent), 'phone shows the weather');
   ok(/Staff meeting/.test($('.plist2').textContent) && /Pick up kids/.test($('.plist2').textContent), 'schedule shows work and personal events');
   $('[data-day="week"]').click(); await wait(20);
   ok(/Today/.test($('.plist2').textContent), 'week view groups by day');
@@ -105,6 +106,7 @@ const text = () => w.document.getElementById('app').textContent;
   ok($('.tv') && w.document.body.classList.contains('tvmode'), 'TV view');
   ok($$('.tvcol').length === 3 && $$('.costrip .ct').length === 7, 'three task columns and company strip');
   ok(/Personal/.test($('.pers').textContent) && /Not in work totals/.test($('.pers').textContent), 'personal panel');
+  ok($('.wx') && /Toms River/.test($('.wx').textContent) && $$('.wx .wh > div').length === 4, 'TV shows the weather with 4 hours');
   ok(!$('#b-out') && !$('#b-ra'), 'nothing to click on the TV except the view switch');
   ok(!/undefined|NaN|\[object/.test(text()), 'no undefined/NaN on TV view');
   $('[data-mode="phone"]').click(); await wait(40);

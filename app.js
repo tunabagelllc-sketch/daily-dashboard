@@ -20,10 +20,12 @@ var App = (function () {
   var SLOTS = [1, 2];                     // two Paymo accounts
   var STALE_MIN = 60;                     // an inbox not heard from in this long is flagged
   var PERSONAL_DEFAULT = 'bestyaakovperl@gmail.com';   // personal Gmail: shown apart, never in work totals
-  var REPORTER_VERSION = 2;               // reporter.gs that also sends calendar events and Google Tasks
+  var REPORTER_VERSION = 2;
+  var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.3';
+  var VERSION = '2.4';
   var UPDATES = [
+    ['2.4', 'Dec 15, 2026', 'Weather for Toms River on the TV and the phone: now, today\'s high and low, and the next 8 hours.'],
     ['2.3', 'Dec 15, 2026', 'Office TV: "Copy just the link" for setting up the Pi from a PC with the setup file.'],
     ['2.2', 'Dec 15, 2026', 'TV link for a Raspberry Pi: boots straight into the TV view with no login. Settings shows the one command to set up the Pi. The mouse pointer hides on the TV.'],
     ['2.1', 'Dec 15, 2026', 'Settings: a step-by-step "Link a Gmail account" box. Pick the account, copy its code, follow the numbered steps. Each account shows whether it\'s up to date.'],
@@ -702,6 +704,57 @@ var App = (function () {
     });
   }
 
+
+  // ---------- weather (Open-Meteo, free, no key) ----------
+  function wxPlace_() { try { return JSON.parse(props_().getProperty('WEATHER_JSON') || 'null') || WEATHER; } catch (e) { return WEATHER; } }
+  /** WMO weather code -> words and an icon name the page knows. */
+  function wxText_(code, day) {
+    var c = Number(code);
+    if (c === 0) return [day ? 'Sunny' : 'Clear', day ? 'sun' : 'moon'];
+    if (c === 1 || c === 2) return ['Partly cloudy', day ? 'partly' : 'partlynight'];
+    if (c === 3) return ['Cloudy', 'cloud'];
+    if (c === 45 || c === 48) return ['Fog', 'fog'];
+    if (c >= 51 && c <= 57) return ['Drizzle', 'rain'];
+    if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return [c >= 80 ? 'Showers' : 'Rain', 'rain'];
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['Snow', 'snow'];
+    if (c >= 95) return ['Thunderstorms', 'storm'];
+    return ['', 'cloud'];
+  }
+  function weather_() {
+    var c = cache_(), hit = c.get('wx');
+    if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+    var pl = wxPlace_(), out = null;
+    try {
+      var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + pl.lat + '&longitude=' + pl.lon +
+        '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day' +
+        '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+        '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+        '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FNew_York&forecast_days=2';
+      var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      if (r.getResponseCode() !== 200) throw new Error('Weather service answered ' + r.getResponseCode());
+      var j = JSON.parse(r.getContentText()), cur = j.current || {}, h = j.hourly || {}, d = j.daily || {};
+      var now = wxText_(cur.weather_code, cur.is_day !== 0);
+      var nd = new Date(), nowHour = Utilities.formatDate(nd, TZ, 'yyyy-MM-dd') + 'T' + Utilities.formatDate(nd, TZ, 'HH') + ':00', hours = [];
+      var start = 0;
+      while (h.time && start < h.time.length && h.time[start] <= nowHour) start++;    // first hour after now
+      for (var i = start; hours.length < 4 && h.time && i < h.time.length; i += 2) {
+        var hr = Number(h.time[i].slice(11, 13)), w = wxText_(h.weather_code[i], h.is_day ? h.is_day[i] !== 0 : (hr >= 7 && hr < 17));
+        hours.push({ t: (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM'), temp: Math.round(h.temperature_2m[i]), icon: w[1],
+                     pop: h.precipitation_probability ? Math.round(h.precipitation_probability[i] || 0) : 0 });
+      }
+      out = { place: pl.place, temp: Math.round(cur.temperature_2m), feels: Math.round(cur.apparent_temperature), wind: Math.round(cur.wind_speed_10m || 0),
+              text: now[0], icon: now[1], high: Math.round((d.temperature_2m_max || [])[0]), low: Math.round((d.temperature_2m_min || [])[0]),
+              pop: Math.round((d.precipitation_probability_max || [0])[0] || 0), hours: hours, at: Date.now() };
+      if (isNaN(out.temp)) throw new Error('No temperature in the weather answer');
+      c.put('wx', JSON.stringify(out), 900);           // 15 minutes
+    } catch (e) {
+      logError('Weather: ' + (e.message || e));
+      c.put('wx', 'null', 300);                         // try again in 5 minutes
+      out = null;
+    }
+    return out;
+  }
+
   // ---------- what the website reads ----------
   function dashboard(a, u) {
     var today = today_(), tmr = tomorrow_(today), tasks = taskRows_(), boxes = inboxes_(), cos = companies_(), pe = personalEmail_();
@@ -766,7 +819,8 @@ var App = (function () {
     var gmailLast = 0; boxes.forEach(function (b) { gmailLast = Math.max(gmailLast, b.checked); });
     return { today: today, tomorrow: tmr, now: now, version: VERSION, totals: t, companies: cos.map(function (c) { return byCo[c.name]; }),
              looseInboxes: loose, tasks: work, personal: p, events: events, next: next, unassigned: unassigned,
-             sync: { last: s.last || 0, errors: s.errors || [], gmail: gmailLast }, connected: connected, inboxCount: workBoxes.length, oldScripts: old };
+             sync: { last: s.last || 0, errors: s.errors || [], gmail: gmailLast }, connected: connected, inboxCount: workBoxes.length, oldScripts: old,
+             weather: weather_() };
   }
 
   function refresh(a, u) {

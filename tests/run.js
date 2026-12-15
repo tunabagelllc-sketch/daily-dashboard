@@ -225,4 +225,20 @@ console.log('tv link');
   ok(h.indexOf('alert(1)') < 0, 'odd values ignored');
   ok(api('tvSignOut', { token: T }).ok && api('dashboard', { token: tvTok }).auth, 'signing out TVs stops the link');
 }
+
+console.log('weather');
+{
+  r = api('dashboard', { token: T });
+  ok(r.ok && r.data.weather === null, 'weather service down: dashboard still works, no weather');
+  env.cache['wx'] && delete env.cache['wx'];
+  env.opts.weather = require('./wxfix');
+  for (const k of Object.keys(env.cache)) if (k.indexOf('wx') >= 0) delete env.cache[k];
+  r = api('dashboard', { token: T }); const w = r.data.weather;
+  ok(w && w.temp === 38 && w.feels === 33 && w.high === 44 && w.low === 31 && w.text === 'Partly cloudy' && w.icon === 'partly', 'current weather and high/low');
+  ok(w.hours.length === 4 && /^\d{1,2} (AM|PM)$/.test(w.hours[0].t), 'next 4 two-hour steps');
+  ok(env.fetchLog.some(u => /latitude=40&longitude=-74.22.*temperature_unit=fahrenheit/.test(u)), 'asks for Toms River in Fahrenheit');
+  const n = env.fetchLog.filter(u => u.indexOf('open-meteo') >= 0).length;
+  api('dashboard', { token: T });
+  ok(env.fetchLog.filter(u => u.indexOf('open-meteo') >= 0).length === n, 'weather is cached between loads');
+}
 console.log('\n' + pass + ' passed');

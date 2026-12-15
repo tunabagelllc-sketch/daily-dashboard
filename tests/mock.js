@@ -52,6 +52,7 @@ function makeEnv(opts) {
     getUuid: () => crypto.randomUUID(),
     formatDate: (d, tz, f) => {
       if (f === 'yyyy-MM-dd') return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      if (f === 'HH') return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(d).padStart(2, '0');
       return d.toLocaleString('en-US', { timeZone: tz });
     },
     sleep: () => {}
@@ -71,6 +72,9 @@ function makeEnv(opts) {
       const f = url.split('/main/')[1].split('?')[0];
       const p = path.join(opts.srcDir || ROOT, f);
       return fs.existsSync(p) ? resp(200, fs.readFileSync(p, 'utf8')) : resp(404, '');
+    }
+    if (url.indexOf('api.open-meteo.com') >= 0) {
+      return opts.weather ? resp(200, JSON.stringify(opts.weather(url))) : resp(503, 'down');
     }
     if (url.indexOf('app.paymoapp.com/api/') >= 0) {
       const auth = (o && o.headers && o.headers.Authorization) || '';
