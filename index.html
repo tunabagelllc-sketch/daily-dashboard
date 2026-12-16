@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.6">
+<meta name="dd-version" content="2.6.1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -248,8 +248,8 @@ body.deskmode .wrap{max-width:none;padding:24px 28px 40px}
 .lbl{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--mute)}
 .lbl::after{content:"";flex:1;height:1px;background:var(--line)}
 /* TV */
-body.tvmode{overflow:hidden;cursor:none}
-body.tvmode *{cursor:none!important}
+body.tvmode{overflow:hidden}
+body.tvmode.idle,body.tvmode.idle *{cursor:none!important}
 .tv [hidden]{display:none!important}
 .tv section,.ph section{margin:0}
 .tva .sh h2{align-self:center}
@@ -399,7 +399,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.6';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.6.1';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -713,6 +713,12 @@ async function museTick(){
   } catch(e) {} finally { MU.busy = false; }
   museApply();
 }
+// TV: the mouse pointer hides itself after 3 seconds without moving, and Esc leaves the TV view.
+let idleT = null;
+function wake(){ document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); }
+['mousemove', 'mousedown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && isTV() && S.view === 'home') { set('dd_mode', ''); render(); window.scrollTo(0, 0); } });
+document.body.classList.add('idle');
 setInterval(museTick, 30000); window.ddMuseTick = museTick;
 function tick(){
   const c = $('#clk'); if (c) c.textContent = tclock(Date.now());

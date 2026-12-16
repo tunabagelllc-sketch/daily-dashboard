@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.6';
+  var VERSION = '2.6.1';
   var UPDATES = [
+    ['2.6.1', 'Dec 16, 2026', 'TV view on a computer: the mouse pointer shows when you move the mouse (it hides again after 3 seconds), and Esc leaves the TV view.'],
     ['2.6', 'Dec 16, 2026', 'Muse on the office TV: Muse can send a browser screenshot every 30 seconds and the question it is waiting on. The TV shows them in a Muse panel, which disappears when Muse sends nothing for 3 minutes. The key and instructions are in Settings.'],
     ['2.5', 'Dec 16, 2026', 'Desktop view on computers: the TV layout but clickable, with refresh buttons, assigning, company filters and scrolling. The full-screen TV view now only opens from the TV link.'],
     ['2.4', 'Dec 15, 2026', 'Weather for Toms River on the TV and the phone: now, today\'s high and low, and the next 8 hours.'],
