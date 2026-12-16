@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.6.1';
+  var VERSION = '2.7';
   var UPDATES = [
+    ['2.7', 'Dec 16, 2026', 'Desktop fits one screen: smaller task cards, each column scrolls, company tiles stay at the bottom. Weather is off the desktop; the Muse panel is there instead, and you can answer Muse from the computer or phone with its buttons or by typing.'],
     ['2.6.1', 'Dec 16, 2026', 'TV view on a computer: the mouse pointer shows when you move the mouse (it hides again after 3 seconds), and Esc leaves the TV view.'],
     ['2.6', 'Dec 16, 2026', 'Muse on the office TV: Muse can send a browser screenshot every 30 seconds and the question it is waiting on. The TV shows them in a Muse panel, which disappears when Muse sends nothing for 3 minutes. The key and instructions are in Settings.'],
     ['2.5', 'Dec 16, 2026', 'Desktop view on computers: the TV layout but clickable, with refresh buttons, assigning, company filters and scrolling. The full-screen TV view now only opens from the TV link.'],
@@ -968,23 +969,42 @@ var App = (function () {
         c.putAll(parts, MUSE_TTL);
         c.put('mu:shot', JSON.stringify({ id: id, n: n, mime: mime, at: now, company: museCo_(b.company), note: mt_(b.note || b.doing || '', 160) }), MUSE_TTL);
         var ask = c.get('mu:ask'); if (ask) c.put('mu:ask', ask, MUSE_TTL);     // still alive: keep the question up
-        return { ok: true, shown: 'screenshot', expires: MUSE_TTL };
+        return museReply_({ ok: true, shown: 'screenshot', expires: MUSE_TTL });
       }
       if (type === 'ask' || type === 'waiting') {
         var q = mt_(b.question || b.text || '', 400);
         if (!q) throw new Error('Send the question in "question".');
         var old = null; try { old = JSON.parse(c.get('mu:ask') || 'null'); } catch (x) {}
+        if (!old || old.q !== q) c.remove('mu:ans');                          // a new question: forget any old answer
         var opts = (Array.isArray(b.options) ? b.options : []).slice(0, 6).map(function (o) { return mt_(o, 60); }).filter(String);
         c.put('mu:ask', JSON.stringify({ q: q, options: opts, since: old && old.q === q ? old.since : now, at: now, company: museCo_(b.company) }), MUSE_TTL);
-        return { ok: true, shown: 'question', expires: MUSE_TTL };
+        return museReply_({ ok: true, shown: 'question', expires: MUSE_TTL });
       }
       if (type === 'done' || type === 'answered' || type === 'clear') {
-        c.remove('mu:ask');
+        c.remove('mu:ask'); c.remove('mu:ans');
         if (b.all === true || type === 'clear') c.remove('mu:shot');
         return { ok: true, cleared: true };
       }
-      throw new Error('Unknown muse type. Use "screenshot", "ask" or "done".');
+      if (type === 'check') return museReply_({ ok: true });
+      throw new Error('Unknown muse type. Use "screenshot", "ask", "check" or "done".');
     } catch (err) { return { ok: false, error: String(err.message || err) }; }
+  }
+  /** Adds my answer to Muse's reply, once I've answered its current question on the dashboard. */
+  function museReply_(out) {
+    var a = null; try { a = JSON.parse(mc_().get('mu:ans') || 'null'); } catch (x) {}
+    if (a) { out.answer = a.answer; out.question = a.q; out.answeredBy = a.by; }
+    return out;
+  }
+  /** I answer Muse's question from the computer or phone. Muse gets it the next time it checks in (every ~30 seconds). */
+  function museAnswer(a, u) {
+    var c = mc_(), ask = null;
+    try { ask = JSON.parse(c.get('mu:ask') || 'null'); } catch (x) {}
+    var ans = mt_(a.answer, 300);
+    if (!ans) throw new Error('Type an answer first.');
+    if (!ask || String(a.q || '') !== ask.q) throw new Error('That question is no longer open. Muse may have moved on.');
+    c.put('mu:ans', JSON.stringify({ q: ask.q, answer: ans, by: String(u && u.Name || u && u.Email || ''), at: Date.now() }), 900);
+    c.put('mu:ask', JSON.stringify(ask), MUSE_TTL);
+    return museFeed({});
   }
   /** What the TV shows. The picture is only sent when it changed since the one the TV has. */
   function museFeed(a) {
@@ -992,6 +1012,8 @@ var App = (function () {
     try { shot = JSON.parse(c.get('mu:shot') || 'null'); } catch (x) {}
     try { ask = JSON.parse(c.get('mu:ask') || 'null'); } catch (x) {}
     if (!shot && !ask) return { live: false };
+    var ans = null; try { ans = JSON.parse(c.get('mu:ans') || 'null'); } catch (x) {}
+    if (ask && ans && ans.q === ask.q) { ask.answer = ans.answer; ask.answeredAt = ans.at; }
     var out = { live: true, now: Date.now(), ask: ask, shot: null };
     if (shot) {
       out.shot = { id: shot.id, at: shot.at, company: shot.company, note: shot.note };
@@ -1184,7 +1206,7 @@ var App = (function () {
   }
 
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
-  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed };
+  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
                 getSettings: getSettings, setPersonal: setPersonal, tvLink: tvLink, tvInfo: tvInfo, tvSignOut: tvSignOut, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
                 removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey };
@@ -1200,7 +1222,7 @@ var App = (function () {
       return { ok: true, data: (isAdmin ? ADMIN : USER)[action](args, u) };
     } catch (e) {
       var m = String(e && e.message || e);
-      if (m.indexOf('AUTH:') !== 0 && !/^(Enter|Type|That|Too|Wrong|Pick|Only|You|A PIN|User|Bad|Keep|Two|Up to|The Muse|Nothing|Paymo did not accept|Wrong Muse|Send the|Screenshot is)/.test(m))
+      if (m.indexOf('AUTH:') !== 0 && !/^(Enter|Type|That|Too|Wrong|Pick|Only|You|A PIN|User|Bad|Keep|Two|Up to|The Muse|Nothing|Paymo did not accept|Wrong Muse|Send the|Screenshot is|That question)/.test(m))
         logError(action + ': ' + m);
       return { ok: false, auth: m.indexOf('AUTH:') === 0, error: m.replace(/^AUTH: /, '') };
     }

@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.6.1">
+<meta name="dd-version" content="2.7">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -235,6 +235,59 @@ body.deskmode .wrap{max-width:none;padding:24px 28px 40px}
 .dkf i{font-style:normal;font-weight:700;color:var(--ink)}.dkf i.bl{color:var(--brand)}.dkf em{font-style:normal;font-weight:700;color:var(--org)}
 .dkt .acts{display:flex;gap:6px;padding:0 4px}
 @media(max-width:1250px){.dka{width:360px}.dk .stats .st b{font-size:32px}.dktiles{flex-wrap:wrap}.dkt{flex:1 1 180px}}
+.dc{flex-direction:column;align-items:stretch;gap:3px;padding:7px 10px;border-left-width:3px;border-radius:9px;flex:none}
+.dc .tt{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc .tm{display:flex;align-items:center;gap:8px;font-size:12px;white-space:nowrap;overflow:hidden;flex-wrap:nowrap}
+.dc .tm .cn{font-size:12px}.dc .sr2{display:inline-flex;align-items:center;gap:3px;color:var(--mute)}.dc .sr2 svg{width:11px;height:11px}
+.dc .lt{color:var(--org);font-weight:600}.dc .nd{color:var(--mute)}.dc .wh{color:var(--mute);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.dkl{display:flex;flex-direction:column;gap:6px}
+.dc .tm>*{flex:none}.dc .tm .wh{flex:1 1 auto;min-width:0;white-space:nowrap}
+.dkneed .nr button,.dkneed .nr select{height:34px;min-height:34px;padding-top:0;padding-bottom:0}.dkneed .nr{min-height:0}
+.dkt .lgm{padding:0 8px;font-size:12px;min-height:30px;height:30px}
+.dkt{flex-direction:row;align-items:center;padding:6px 8px;border-top-width:3px;border-radius:10px;gap:4px}
+.dkt .dkf{flex:1 1 auto;min-width:0;gap:0;padding:2px 4px}.dkt .dkf span{font-size:12px;white-space:nowrap}
+.dkt .acts{flex:none;padding:0;gap:4px}.dkt .acts .ib{width:30px;height:30px;min-height:0}
+.dkh .live a{color:var(--mute)}
+@media(min-height:640px){
+  body.deskmode{overflow:hidden}
+  body.deskmode .wrap{height:100vh;box-sizing:border-box;display:flex;flex-direction:column;padding:16px 22px 4px}
+  body.deskmode .vfoot{flex:none;padding:4px 0 0;font-size:12px}
+  body.deskmode .dk{flex:1 1 auto;min-height:0;width:100%;max-width:1700px;gap:12px}
+  .dk>*{flex:none}
+  .dk .dkb{flex:1 1 auto;min-height:0;align-items:stretch;gap:18px}
+  .dkm{min-height:0}.dkcols{flex:1 1 auto;min-height:0;align-items:stretch;gap:12px}
+  .dkcol{min-height:0;gap:8px}.dkl{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:4px}
+  .dka{min-height:0;overflow-y:auto;padding-right:4px;gap:12px}
+  .dkneed{max-height:30vh;overflow-y:auto}
+}
+.dkl,.dka,.dkneed{scrollbar-width:thin;scrollbar-color:#3A4150 transparent}
+.dkh .clk{font-size:30px}.dkh .dt{font-size:17px}.dkh .live{margin-top:2px;font-size:13px}
+.dk .stats{gap:10px}.dk .stats .st{padding:9px 14px;border-radius:12px}.dk .stats .st b{font-size:30px}.dk .stats .st span{font-size:15px}.dk .stats .st small{font-size:12px;margin-top:2px}
+.dkneed{padding:8px 16px 2px;border-radius:12px}.dkneed h2{font-size:15px}.dkneed .sh span{font-size:12px}
+.dkneed .nr{padding:6px 0;gap:12px;flex-wrap:nowrap}.dkneed .nt{flex-direction:row;align-items:baseline;gap:10px;white-space:nowrap;overflow:hidden}
+.dkneed .nt b{font-size:14px}.dkneed .nt small{font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.dkneed .opt{flex:none;font-size:12px}.dkneed select{min-width:160px;min-height:34px;font-size:13px}.dkneed button{min-height:34px}
+.dka{width:440px}.dkcol .ch{font-size:16px}
+/* Muse panel: computer and phone */
+.mpan{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.mpan.ask{border-color:#6B5A12}
+.mpan .sh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mpan .sh>div{display:flex;align-items:center;gap:8px}.mpan[data-ix="1"] h2{margin:0;font-size:17px}
+.mpan .sh .mst{display:inline-flex;align-items:center;gap:.45em;font-weight:600;color:#4ADE80}.mpan .sh .mst::before{content:"";width:.55em;height:.55em;border-radius:50%;background:currentColor}
+.mpan .sh .mst.w{color:#0E1116;background:#FACC15;border-radius:.45em;padding:.2em .6em;font-weight:700}
+.mpan[data-ix="1"] .sh .mst{font-size:13px}.mpan[data-ix="1"] .sh .mwhen{font-size:12px;color:var(--mute);text-align:right}
+.mzoom{display:block;width:100%;padding:0;border:0;background:none;min-height:0;cursor:zoom-in;border-radius:.6em}
+.mpan[data-ix="1"] .mask{gap:8px}.mpan[data-ix="1"] .mask .mq{font-size:15px}.mpan[data-ix="1"] .mask .mh b{font-size:11px}.mpan[data-ix="1"] .mask .mh span{font-size:12px}
+.mans{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.mans .mo1{min-height:34px;padding:0 12px;font-size:13px;border-radius:8px;border:1px solid #6B5A12;background:#3A3210;color:var(--ink)}
+.mans .mo1.p{background:#FACC15;border-color:#FACC15;color:#0E1116}
+.mans form{flex:1 1 200px;display:flex;gap:6px;min-width:0;margin:0}
+.mans input{flex:1 1 auto;min-width:0;min-height:34px;padding:0 10px;font-size:13px;border-radius:8px;background:var(--bg)}
+.mans form button{min-height:34px;padding:0 12px;font-size:13px}
+.msent{font-size:13px;color:#A9D9BC}.msent b{color:var(--pg)}
+.ph .mpan{margin:0 0 4px}.mpan .sh .mst{white-space:nowrap;flex:none}.ph .mans input{font-size:16px}
+.mbox{position:fixed;inset:0;z-index:50;background:rgba(5,7,10,.9);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
+.mbox img{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .vfoot{text-align:center;font-size:13px;color:var(--mute);padding:18px 0 4px}.vfoot a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}h1{font-size:23px}.tile .n{font-size:30px}.card{padding:14px}.row>*{flex-basis:100%}}
 /* ---- 2.0: dark look, TV view and phone view ---- */
@@ -399,7 +452,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.6.1';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.7';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -679,30 +732,75 @@ function fitLists(){
     if (more) more.textContent = '+ ' + hidden + ' more';
   });
 }
-// ---- Muse panel on the TV ----
-const MU = { st: null, img: '', id: '', off: 0, busy: false };
+// ---- Muse panel: TV (look only), computer and phone (answer from here) ----
+const MU = { st: null, img: '', id: '', off: 0, busy: false, askKey: '', draft: '' };
 function secs(ms){ const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + ' sec' : Math.round(s / 60) + ' min'; }
-function museApply(){
-  const box = $('#muse'), tv = $('.tv'); if (!box || !tv) return;
+function museLive(){
   const r = MU.st, now = Date.now() - MU.off;
-  const shot = r && r.shot && now - r.shot.at < 180000 ? r.shot : null;
-  const ask = r && r.ask && now - r.ask.at < 180000 ? r.ask : null;
+  return { now, shot: r && r.shot && now - r.shot.at < 180000 ? r.shot : null, ask: r && r.ask && now - r.ask.at < 180000 ? r.ask : null };
+}
+function askHtml(ask, now, ix){
+  const opts = ask.options || [];
+  const head = `<div class="mh"><b>MUSE IS ASKING</b><span class="mwait">Waiting ${esc(secs(now - ask.since))}</span></div><div class="mq">${esc(ask.q)}</div>`;
+  if (ask.answer) return `<div class="mask">${head}<div class="msent">You answered <b>${esc(ask.answer)}</b> · Muse picks it up within about 30 seconds.</div></div>`;
+  if (!ix) return `<div class="mask">${head}<div class="mo">${opts.map(o => `<span class="pl">${esc(o)}</span>`).join('')}<small>Answer it on your computer or phone</small></div></div>`;
+  return `<div class="mask">${head}<div class="mans">${opts.map((o, i) => `<button type="button" class="mo1${i === 0 ? ' p' : ''}" data-mans="${i}">${esc(o)}</button>`).join('')}
+    <form id="mans-f"><input id="mans-in" aria-label="Type a different answer" placeholder="${opts.length ? 'Or type an answer…' : 'Type your answer…'}" maxlength="300" autocomplete="off" value="${esc(MU.draft)}"><button class="${opts.length ? '' : 'primary'}">Send</button></form></div></div>`;
+}
+function museApply(){
+  const box = $('#muse'); if (!box) return;
+  const tv = $('.tv'), ix = box.dataset.ix === '1';
+  const { now, shot, ask } = museLive();
   const on = !!(shot || ask);
-  const was = tv.classList.contains('mu');
-  tv.classList.toggle('mu', on); box.hidden = !on; box.classList.toggle('ask', !!ask);
-  if (on) {
-    const co = (shot && shot.company) || (ask && ask.company) || '';
-    box.innerHTML = `<div class="sh"><div><h2>Muse</h2>${ask ? '<span class="mst w">Waiting for you</span>' : '<span class="mst">Working</span>'}</div>
-      <span>${esc([co, shot ? 'screenshot ' + secs(now - shot.at) + ' ago' : 'no screenshot'].filter(Boolean).join(' · '))}</span></div>
-      <div class="mshot">${shot && MU.img && MU.id === shot.id ? `<img src="${MU.img}" alt="Latest browser screenshot from Muse" onload="fitLists()">` : shot && MU.img ? `<img src="${MU.img}" alt="Browser screenshot from Muse">` : 'Waiting for a screenshot'}</div>
-      ${shot && shot.note && !ask ? `<div class="mute">${esc(shot.note)}</div>` : ''}
-      ${ask ? `<div class="mask"><div class="mh"><b>MUSE IS ASKING</b><span>Waiting ${esc(secs(now - ask.since))}</span></div><div class="mq">${esc(ask.q)}</div>
-        <div class="mo">${(ask.options || []).map(o => `<span class="pl">${esc(o)}</span>`).join('')}<small>Answer it in Muse</small></div></div>` : ''}`;
-  } else box.innerHTML = '';
-  if (on !== was || on) { fitLists(); setTimeout(fitLists, 300); }
+  const was = !box.hidden;
+  if (tv) tv.classList.toggle('mu', on);
+  box.hidden = !on; box.classList.toggle('ask', !!ask && !ask.answer);
+  if (!on) { box.innerHTML = ''; MU.askKey = ''; if (was && tv) fitLists(); return; }
+  const co = (shot && shot.company) || (ask && ask.company) || '';
+  const st = ask && !ask.answer ? '<span class="mst w">Waiting for you</span>' : '<span class="mst">Working</span>';
+  const when = esc([co, shot ? 'screenshot ' + secs(now - shot.at) + ' ago' : 'no screenshot'].filter(Boolean).join(' · '));
+  const img = shot && MU.img ? `<img src="${MU.img}" alt="Latest browser screenshot from Muse" onload="fitLists()">` : 'Waiting for a screenshot';
+  const key = ask ? JSON.stringify([ask.q, ask.options, ask.answer || '']) : '';
+  const keepAsk = ix && key && key === MU.askKey && box.querySelector('.mask');
+  if (!box.querySelector('.msh')) box.innerHTML = `<div class="sh msh"></div><div class="mshot-w"></div><div class="mnote"></div><div class="mask-w"></div>`;
+  box.querySelector('.msh').innerHTML = `<div><h2>Muse</h2>${st}</div><span class="mwhen">${when}</span>`;
+  const sw = box.querySelector('.mshot-w');
+  if (sw.dataset.id !== (shot ? shot.id + (MU.img ? 'i' : '') : '-')) {
+    sw.dataset.id = shot ? shot.id + (MU.img ? 'i' : '') : '-';
+    sw.innerHTML = ix && shot && MU.img ? `<button type="button" class="mzoom" title="See it full size"><div class="mshot">${img}</div></button>` : `<div class="mshot">${img}</div>`;
+    const z = sw.querySelector('.mzoom'); if (z) z.onclick = () => museZoom();
+  }
+  box.querySelector('.mnote').innerHTML = shot && shot.note && !ask ? `<div class="mute small">${esc(shot.note)}</div>` : '';
+  if (keepAsk) { const wt = box.querySelector('.mwait'); if (wt) wt.textContent = 'Waiting ' + secs(now - ask.since); }
+  else {
+    if (key !== MU.draftKey) { MU.draft = ''; MU.draftKey = key; }
+    MU.askKey = key;
+    box.querySelector('.mask-w').innerHTML = ask ? askHtml(ask, now, ix) : '';
+    if (ix && ask && !ask.answer) bindAnswer(ask);
+  }
+  if (tv) { fitLists(); setTimeout(fitLists, 300); }
+}
+function bindAnswer(ask){
+  const send = async (answer, btn) => {
+    answer = String(answer || '').trim(); if (!answer) { const i = $('#mans-in'); if (i) i.focus(); return; }
+    if (btn) btn.disabled = true;
+    try { const r = await call('museAnswer', { q: ask.q, answer }); MU.off = Date.now() - (r.now || Date.now()); MU.st = r.live ? r : null; MU.draft = ''; }
+    catch(e) { MU.askKey = ''; museApply(); const b = $('#muse .mask'); if (b) b.insertAdjacentHTML('beforeend', `<div class="msg err" role="alert">${esc(e.message)}</div>`); return; }
+    museApply();
+  };
+  $$('[data-mans]').forEach(b => b.onclick = () => send((ask.options || [])[Number(b.dataset.mans)], b));
+  const f = $('#mans-f'); if (f) { f.onsubmit = e => { e.preventDefault(); send($('#mans-in').value, f.querySelector('button')); }; $('#mans-in').oninput = e => { MU.draft = e.target.value; }; }
+}
+function museZoom(){
+  if (!MU.img) return;
+  const d = document.createElement('div'); d.className = 'mbox'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Muse screenshot, full size');
+  d.innerHTML = `<img src="${MU.img}" alt="Latest browser screenshot from Muse">`;
+  const close = () => { d.remove(); document.removeEventListener('keydown', esc1); };
+  const esc1 = e => { if (e.key === 'Escape') close(); };
+  d.onclick = close; document.addEventListener('keydown', esc1); document.body.appendChild(d);
 }
 async function museTick(){
-  if (MU.busy || !S.me || S.view !== 'home' || !isTV() || !S.data.dash) return;
+  if (MU.busy || !S.me || S.view !== 'home' || !S.data.dash) return;
   MU.busy = true;
   try {
     const r = await call('museFeed', { have: MU.id });
@@ -717,7 +815,7 @@ async function museTick(){
 let idleT = null;
 function wake(){ document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3000); }
 ['mousemove', 'mousedown', 'touchstart'].forEach(ev => document.addEventListener(ev, wake, { passive: true }));
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && isTV() && S.view === 'home') { set('dd_mode', ''); render(); window.scrollTo(0, 0); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && isTV() && S.view === 'home' && !$('.mbox')) { set('dd_mode', ''); render(); window.scrollTo(0, 0); } });
 document.body.classList.add('idle');
 setInterval(museTick, 30000); window.ddMuseTick = museTick;
 function tick(){
@@ -785,6 +883,7 @@ function phoneView(d){
       ${wxPhone(d.weather)}
       <div class="rb"><button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span>Gmail</span></button><button id="b-ra" class="primary" aria-label="Refresh all">${ICON_REFRESH}<span>All</span></button></div></header>
     ${noteHtml()}${setupMsg}${errs}${old}
+    <section class="mpan" id="muse" data-ix="1" hidden></section>
     <div class="lbl">WORK</div>
     <div class="g3">${stat(t.overdue, 'Overdue', t.overdue ? 'red' : '')}${stat(t.today, 'Due today')}${stat(t.tomorrow, 'Tomorrow')}</div>
     <div class="g2">${stat(t.meetings, t.meetings === 1 ? 'Meeting' : 'Meetings', '', t.nextMeeting ? 'Next ' + esc(tclock(t.nextMeeting)) : 'None left today')}${stat(t.unread, 'Unread', 'bl', plural(t.inboxes, 'work inbox').replace('inboxs', 'inboxes'))}</div>
@@ -813,11 +912,10 @@ function deskView(d){
   if (f !== 'All' && f !== NEED && !cos.some(c => c.name === f)) f = S.coFilter = 'All';
   const shown = d.tasks.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
   const stat = (n, l, sub, cls) => `<div class="st ${cls || ''}"><div><b>${n}</b><span>${l}</span></div><small>${sub}</small></div>`;
-  const card = x => `<a class="dc" href="${esc(x.link)}" target="_blank" rel="noopener" style="--c:${coColor(x.company)}" title="Open in ${esc(x.src)} to complete it">
-      <div class="dcb"><div class="tt">${esc(x.task)}</div><div class="tm"><span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}</div></div>
-      <span class="src">${esc(x.src)}${ICON_EXT}</span></a>`;
+  const card = x => `<a class="dc" href="${esc(x.link)}" target="_blank" rel="noopener" style="--c:${coColor(x.company)}" title="${esc(x.task)}${x.where ? ' · ' + esc(x.where) : ''} · open in ${esc(x.src)} to complete it">
+      <div class="tt">${esc(x.task)}</div><div class="tm"><span class="cn">${coName(x)}</span><span class="sr2">${esc(x.src)}${ICON_EXT}</span>${x.late ? `<span class="lt">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="nd">No date</span>' : ''}${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}</div></a>`;
   const col = (w, title, cls) => { const L = shown.filter(x => x.when === w); return `<div class="dkcol"><div class="ch ${cls}">${title}<span>${L.length}</span></div>
-      ${L.length ? L.map(card).join('') : `<div class="none">${w === 'overdue' ? 'Nothing overdue' : w === 'today' ? 'Nothing due today' : 'Nothing due tomorrow'}${f === 'All' ? '' : ' for ' + esc(f)}.</div>`}</div>`; };
+      <div class="dkl" data-scroll="${w}">${L.length ? L.map(card).join('') : `<div class="none">${w === 'overdue' ? 'Nothing overdue' : w === 'today' ? 'Nothing due today' : 'Nothing due tomorrow'}${f === 'All' ? '' : ' for ' + esc(f)}.</div>`}</div></div>`; };
   const un = d.unassigned;
   const unSec = un.length ? `<section class="dkneed" aria-labelledby="na"><div class="sh"><h2 id="na">${un.length === 1 ? '1 task needs' : un.length + ' tasks need'} a company</h2><span>From Paymo clients that aren't matched yet</span></div>
       ${un.map((r, i) => `<div class="nr"><div class="nt"><b>${esc(r.task)}</b>${r.late ? ` <span class="pl late">${lateTxt(r.late)}</span>` : ''}<small>${esc(r.accountName)} · ${esc([r.client, r.project].filter(Boolean).join(' · ') || 'No client')}</small></div>
@@ -826,17 +924,17 @@ function deskView(d){
   const tile = c => { const unread = c.inboxes.reduce((n, b) => n + b.unread, 0), emails = c.inboxes.map(b => b.email), asked = c.inboxes.some(b => b.asked), stale = c.inboxes.some(b => b.stale);
     return `<div class="dkt${f === c.name ? ' on' : ''}" style="--c:${coColor(c.name)}">
       <button class="dkf" data-cof="${esc(f === c.name ? 'All' : c.name)}" aria-pressed="${f === c.name}" title="${f === c.name ? 'Show all companies' : 'Show only ' + esc(c.name)}"><b>${esc(c.name)}</b>
-        <span><i>${c.today}</i> today · ${c.overdue ? `<em>${c.overdue} late</em>` : '0 late'} · ${c.inboxes.length ? `<i class="bl">${unread}</i> unread` : 'no Gmail'}${stale ? ' <span class="pl late">Not reporting</span>' : ''}</span></button>
+        <span><i>${c.today}</i> today · ${c.overdue ? `<em>${c.overdue} late</em>` : '0 late'}</span><span>${c.inboxes.length ? `<i class="bl">${unread}</i> unread` : 'no Gmail'}${stale ? ' <span class="pl late">Not reporting</span>' : ''}</span></button>
       <div class="acts">${c.muse ? `<a class="ib" href="${esc(c.muse)}" target="_blank" rel="noopener" aria-label="Open ${esc(c.name)} Muse AI chat" title="Muse AI chat">${ICON_CHAT}</a>` : ''}
         ${c.inboxes.length ? `<button class="ib${asked ? ' on' : ''}" data-ask="${esc(emails.join(','))}" aria-label="Refresh ${esc(c.name)} Gmail" title="Refresh Gmail">${ICON_REFRESH}</button>` : isAdmin() ? `<button class="lgm" data-gmail="${esc(c.name)}">+ Gmail</button>` : ''}</div></div>`; };
-  const w = d.weather;
+  const w = null;
   const wx = w ? `<section class="dkw" aria-label="Weather in ${esc(w.place)}"><div class="r">${wxIcon(w.icon, 52)}<div class="tp"><b>${w.temp}°</b><span>${esc(w.place)}</span></div>
       <div class="dd"><b>${esc(w.text)}</b><span>Feels like ${w.feels}° · Wind ${w.wind} mph</span><span>High <i>${w.high}°</i> · Low <i>${w.low}°</i></span></div></div>
       <div class="hrs">${w.hours.map(h => `<div><span>${esc(h.t)}</span>${wxIcon(h.icon, 22)}<b>${h.temp}°</b><small>${h.pop >= 20 ? h.pop + '%' : ''}</small></div>`).join('')}</div></section>` : '';
   const filt = f === 'All' ? 'Showing all companies · click a company tile at the bottom to filter' : `Showing only <b>${esc(f)}</b> · <a href="#" data-cof="All">Show all</a>`;
   return `<div class="dk">
     <header class="dkh"><div><div class="tl"><span class="clk" id="clk">${esc(tclock(Date.now()))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
-      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))}</div></div>
+      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} · <a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div></div>
       <div class="ctrls"><button id="b-rp">${ICON_REFRESH}Refresh Paymo</button><button id="b-rg">${ICON_REFRESH}Refresh Gmail</button><button id="b-ra" class="primary">${ICON_REFRESH}Refresh all</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}</div></header>
     ${noteHtml()}${setupMsg}${errs}${old}
     <div class="stats">
@@ -850,7 +948,7 @@ function deskView(d){
     <div class="dkb">
       <main class="dkm"><div class="lbl">WORK<span class="fl">${filt}</span></div>
         <div class="dkcols">${col('overdue', 'Overdue', 'red')}${col('today', 'Today', 'bl')}${col('tomorrow', 'Tomorrow', '')}</div></main>
-      <aside class="dka">${wx}
+      <aside class="dka"><section class="mpan" id="muse" data-ix="1" hidden></section>
         <section class="psec" aria-labelledby="sc"><div class="sh"><h2 id="sc">Schedule</h2>
           <div class="seg sm" role="group" aria-label="Which days">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Week']].map(x => `<button data-day="${x[0]}" aria-pressed="${day === x[0]}" class="${day === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div></div>
           <div class="plist2">${sched}</div></section>
@@ -862,7 +960,6 @@ function deskView(d){
         ${loose}</aside>
     </div>
     <div class="dktiles">${cos.map(tile).join('')}</div>
-    <div class="links"><a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div>
   </div>`;
 }
 function k0(x, d){ return x === d.today ? 'Today' : x === d.tomorrow ? 'Tomorrow' : dayLabel(x); }
@@ -873,7 +970,8 @@ function homeView(){
 }
 function bindHome(){
   document.body.classList.toggle('tvmode', !!S.data.dash && isTV());
-  if (isTV()) { museApply(); if (!MU.st && !MU.busy) museTick(); (window.requestAnimationFrame || setTimeout)(fitLists); setTimeout(fitLists, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLists); }
+  MU.askKey = ''; museApply(); if (!MU.st && !MU.busy) museTick();
+  if (isTV()) { (window.requestAnimationFrame || setTimeout)(fitLists); setTimeout(fitLists, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLists); }
   $$('[data-mode]').forEach(a => a.onclick = e => { e.preventDefault(); set('dd_mode', a.dataset.mode === 'tv' ? 'tv' : ''); render(); window.scrollTo(0, 0); });
   $$('[data-when]').forEach(b => b.onclick = () => { S.when = b.dataset.when; S.coFilter = 'All'; render(); });
   $$('[data-day]').forEach(b => b.onclick = () => { S.day = b.dataset.day; render(); });
