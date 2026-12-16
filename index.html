@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.5">
+<meta name="dd-version" content="2.6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -285,6 +285,22 @@ body.tvmode .wrap{max-width:none;padding:0}
 .costrip .ct{flex:1 1 0;min-width:0;background:var(--card);border:1px solid var(--line);border-top:.25em solid var(--c);border-radius:.75em;padding:.6em .75em;display:flex;flex-direction:column;gap:.15em;font-size:.9em;color:var(--mute)}
 .costrip .ct b{font-size:1.1em;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .costrip i{font-style:normal;font-weight:700;color:var(--ink)}.costrip i.bl{color:var(--brand)}.costrip em{font-style:normal;font-weight:700;color:var(--org)}
+.tv.mu .tva{width:37.5%}
+.tv.mu .sched .er.past{display:none!important}
+.tv.mu .pers,.tv:not(.mu) .pline{display:none!important}
+.pline{flex:none;flex-direction:row!important;align-items:center;gap:1em!important;background:var(--pbg);border:1px solid var(--pln);padding:.75em 1.1em!important}
+.pline b{color:var(--pg);font-size:1.15em}.pline span{color:#A9D9BC;font-size:1.05em}.pline i{font-style:normal;font-weight:700;color:var(--ink)}.pline i.o{color:var(--org)}.pline i.g{color:var(--pg)}.pline small{margin-left:auto;color:#A9D9BC}
+.mpan{flex:none;background:var(--card);border:1px solid var(--line)}.mpan.ask{border-color:#6B5A12}
+.mpan .sh{align-items:center!important}.mpan .sh>div{display:flex;align-items:center;gap:.7em}
+.tva .sh .mst{display:inline-flex;align-items:center;gap:.45em;font-weight:600;color:#4ADE80}.tva .sh .mst::before{content:"";width:.55em;height:.55em;border-radius:50%;background:currentColor}
+.tva .sh .mst.w{color:#0E1116;background:#FACC15;border-radius:.45em;padding:.25em .7em;font-weight:700}
+.mshot{aspect-ratio:16/9;border-radius:.6em;overflow:hidden;background:#0B0D11;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--mute)}
+.mpan.ask .mshot{aspect-ratio:16/8.4}
+.mshot img{width:100%;height:100%;object-fit:contain;display:block}
+.mask{background:#2A2408;border:1px solid #6B5A12;border-left:.25em solid #FACC15;border-radius:.75em;padding:.8em 1em;display:flex;flex-direction:column;gap:.45em}
+.mask .mh{display:flex;justify-content:space-between;gap:1em}.mask .mh b{font-size:.85em;letter-spacing:.08em;color:#FACC15}.mask .mh span{color:var(--mute)}
+.mask .mq{font-size:1.3em;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mask .mo{display:flex;flex-wrap:wrap;gap:.45em;align-items:center}.mask .mo .pl{color:var(--ink);background:#3A3210}.mask .mo small{color:var(--mute)}
 .tva{flex:none;width:31%;display:flex;flex-direction:column;gap:1.1em;min-height:0}
 .tva section{border-radius:1em;padding:1.1em 1.25em;display:flex;flex-direction:column;gap:.75em;min-height:0}
 .tva .sh{display:flex;align-items:baseline;justify-content:space-between;gap:1em}
@@ -383,7 +399,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.5';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.6';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -637,12 +653,14 @@ function tvView(d){
         <div class="costrip">${d.companies.map(co).join('')}</div>
       </main>
       <aside class="tva">
+        <section class="mpan" id="muse" aria-live="polite" hidden></section>
         <section class="sched"><div class="sh"><h2>Today's schedule</h2><span>All calendars</span></div>
           ${allDay.length ? `<div class="ad">${allDay.map(e => `<span style="--c:${coColor(e.company)}">All day · ${esc(e.title)}${e.company ? ' · ' + esc(e.company) : ''}</span>`).join('')}</div>` : ''}
           <div class="fit">${timed.length ? evHtml : '<div class="none">Nothing on the calendar today</div>'}<div class="more" hidden></div></div></section>
         <section class="pers"><div class="sh"><h2>${ICON_HOME}Personal</h2><span>Not in work totals</span></div>
           <div class="pst"><div><b>${p.today}</b><span>Tasks today</span></div><div><b class="${p.overdue ? 'o' : ''}">${p.overdue}</b><span>Overdue</span></div><div><b class="g">${pb ? pb.unread : '–'}</b><span>Unread</span></div></div>
           <div class="fit">${p.tasks.length ? p.tasks.map(pTask).join('') : `<div class="none">${pb ? 'No personal tasks due' : 'Personal Gmail not linked yet'}</div>`}<div class="more" hidden></div></div></section>
+        <section class="pline" aria-label="Personal"><b>Personal</b><span><i>${p.today}</i> today · <i class="${p.overdue ? 'o' : ''}">${p.overdue}</i> overdue · <i class="g">${pb ? pb.unread : '–'}</i> unread</span><small>Not in work totals</small></section>
       </aside>
     </div></div>`;
 }
@@ -661,6 +679,41 @@ function fitLists(){
     if (more) more.textContent = '+ ' + hidden + ' more';
   });
 }
+// ---- Muse panel on the TV ----
+const MU = { st: null, img: '', id: '', off: 0, busy: false };
+function secs(ms){ const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + ' sec' : Math.round(s / 60) + ' min'; }
+function museApply(){
+  const box = $('#muse'), tv = $('.tv'); if (!box || !tv) return;
+  const r = MU.st, now = Date.now() - MU.off;
+  const shot = r && r.shot && now - r.shot.at < 180000 ? r.shot : null;
+  const ask = r && r.ask && now - r.ask.at < 180000 ? r.ask : null;
+  const on = !!(shot || ask);
+  const was = tv.classList.contains('mu');
+  tv.classList.toggle('mu', on); box.hidden = !on; box.classList.toggle('ask', !!ask);
+  if (on) {
+    const co = (shot && shot.company) || (ask && ask.company) || '';
+    box.innerHTML = `<div class="sh"><div><h2>Muse</h2>${ask ? '<span class="mst w">Waiting for you</span>' : '<span class="mst">Working</span>'}</div>
+      <span>${esc([co, shot ? 'screenshot ' + secs(now - shot.at) + ' ago' : 'no screenshot'].filter(Boolean).join(' · '))}</span></div>
+      <div class="mshot">${shot && MU.img && MU.id === shot.id ? `<img src="${MU.img}" alt="Latest browser screenshot from Muse" onload="fitLists()">` : shot && MU.img ? `<img src="${MU.img}" alt="Browser screenshot from Muse">` : 'Waiting for a screenshot'}</div>
+      ${shot && shot.note && !ask ? `<div class="mute">${esc(shot.note)}</div>` : ''}
+      ${ask ? `<div class="mask"><div class="mh"><b>MUSE IS ASKING</b><span>Waiting ${esc(secs(now - ask.since))}</span></div><div class="mq">${esc(ask.q)}</div>
+        <div class="mo">${(ask.options || []).map(o => `<span class="pl">${esc(o)}</span>`).join('')}<small>Answer it in Muse</small></div></div>` : ''}`;
+  } else box.innerHTML = '';
+  if (on !== was || on) { fitLists(); setTimeout(fitLists, 300); }
+}
+async function museTick(){
+  if (MU.busy || !S.me || S.view !== 'home' || !isTV() || !S.data.dash) return;
+  MU.busy = true;
+  try {
+    const r = await call('museFeed', { have: MU.id });
+    MU.off = Date.now() - (r.now || Date.now());
+    MU.st = r.live ? r : null;
+    if (r.live && r.shot && r.shot.img && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=_-]+$/.test(r.shot.img)) { MU.img = r.shot.img; MU.id = r.shot.id; delete r.shot.img; }
+    if (!r.live) { MU.img = ''; MU.id = ''; }
+  } catch(e) {} finally { MU.busy = false; }
+  museApply();
+}
+setInterval(museTick, 30000); window.ddMuseTick = museTick;
 function tick(){
   const c = $('#clk'); if (c) c.textContent = tclock(Date.now());
 }
@@ -814,7 +867,7 @@ function homeView(){
 }
 function bindHome(){
   document.body.classList.toggle('tvmode', !!S.data.dash && isTV());
-  if (isTV()) { (window.requestAnimationFrame || setTimeout)(fitLists); setTimeout(fitLists, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLists); }
+  if (isTV()) { museApply(); if (!MU.st && !MU.busy) museTick(); (window.requestAnimationFrame || setTimeout)(fitLists); setTimeout(fitLists, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLists); }
   $$('[data-mode]').forEach(a => a.onclick = e => { e.preventDefault(); set('dd_mode', a.dataset.mode === 'tv' ? 'tv' : ''); render(); window.scrollTo(0, 0); });
   $$('[data-when]').forEach(b => b.onclick = () => { S.when = b.dataset.when; S.coFilter = 'All'; render(); });
   $$('[data-day]').forEach(b => b.onclick = () => { S.day = b.dataset.day; render(); });
@@ -886,6 +939,30 @@ function tvCard(s){
     <div class="ctrls" style="margin-top:10px"><button ${url ? '' : 'class="primary"'} id="b-tvlink">${url ? 'Make another TV link' : 'Make a TV link'}</button>
       ${s.tvs ? (S.confirm === 'tvout' ? `<button class="danger" id="b-tvout2">Yes, sign out every TV</button><button data-cancel="1">Keep</button>` : `<button class="danger" id="b-tvout">Sign out all TVs…</button>`) : ''}</div></div>`;
 }
+function museCard(){
+  const m = S.museInfo;
+  const ex = m ? `Daily Dashboard - Muse on the office TV
+Send HTTPS POST requests with a JSON body to:
+${m.url}
+(Follow redirects. Google answers with a redirect to the result.)
+
+1) Every 30 seconds while working, send a browser screenshot (base64 PNG or JPEG, about 1280 px wide is plenty):
+{"muse":"screenshot","key":"${m.key}","image":"data:image/jpeg;base64,...","company":"Mann Sales","note":"What you're doing, short"}
+
+2) When you're waiting for an answer from me, send the question (send it again every 30 seconds while still waiting):
+{"muse":"ask","key":"${m.key}","question":"The question you need answered","options":["Yes","No"]}
+
+3) When I've answered, clear the question:
+{"muse":"done","key":"${m.key}"}
+
+"company" and "options" are optional. If nothing is sent for 3 minutes, the Muse panel disappears from the TV by itself.
+Answers are JSON: {"ok":true} or {"ok":false,"error":"..."}.` : '';
+  return `<div class="card"><h2>Muse on the office TV</h2>
+    <p class="small mute" style="margin-top:0">Muse can send a browser screenshot every 30 seconds, and the question it's waiting on. The TV shows them in a Muse panel that disappears after 3 minutes without anything new. The key lets anyone who has it put a picture on the TV, so keep it private.</p>
+    ${m ? `<label for="museins">Give these instructions to Muse:</label><textarea id="museins" readonly spellcheck="false" style="min-height:260px">${esc(ex)}</textarea>
+      <div class="ctrls" style="margin-top:8px"><button class="primary" id="b-musecopy">Copy the instructions</button>${S.confirm === 'musekey' ? `<button class="danger" id="b-musekey2">Yes, make a new key</button><button data-cancel="1">Keep</button>` : `<button id="b-musekey">New key…</button>`}</div>`
+      : `<div class="ctrls"><button id="b-museshow">Show the Muse key and instructions</button></div>`}</div>`;
+}
 function settingsView(){
   const s = S.data.settings;
   if (!s) return subnav() + spinner();
@@ -896,7 +973,7 @@ function settingsView(){
       ${p.error ? `<div class="msg err">${esc(p.error)}</div>` : ''}</div>
       <div class="ctrls" style="flex:1 1 320px"><input id="k-${p.slot}" autocomplete="off" spellcheck="false" placeholder="${p.connected ? 'Paste a new key to replace it' : 'Paste the Paymo API key'}" aria-label="API key for Paymo account ${p.slot}" style="flex:1 1 200px">
       <button class="primary" data-key="${p.slot}">${p.connected ? 'Replace' : 'Connect'}</button>${p.connected ? `<button class="danger" data-unkey="${p.slot}">Disconnect</button>` : ''}</div></div>`;
-  return `${subnav()}${noteHtml()}${linkCard(s)}${tvCard(s)}
+  return `${subnav()}${noteHtml()}${linkCard(s)}${tvCard(s)}${museCard()}
     <div class="card"><h2>Paymo accounts</h2>
       <p class="small mute" style="margin-top:0">In each Paymo account, open <b>My Account → API keys</b> and generate a key. The dashboard shows open tasks assigned to the key's owner. Keys are checked with Paymo before they're saved and never shown again.</p>
       <div class="list">${s.slots.map(slot).join('')}</div>
@@ -966,6 +1043,13 @@ function bindSettings(){
     let okc = false; try { await navigator.clipboard.writeText(S.tvUrl); okc = true; } catch(e){}
     if (!okc) { const t = $('#rep'); t.value = S.tvUrl; t.select(); try { okc = document.execCommand('copy'); } catch(e){} }
     flash = okc ? { text: 'TV link copied.', kind: 'ok' } : { text: 'Copying was blocked. Copy the part of the command that starts with https:// and ends before the last quote.', kind: 'err' }; render(); });
+  const ms = $('#b-museshow'); if (ms) ms.onclick = () => run(ms, async () => { S.museInfo = await call('museInfo'); render(); });
+  const mk = $('#b-musekey'); if (mk) mk.onclick = () => { S.confirm = 'musekey'; render(); };
+  const mk2 = $('#b-musekey2'); if (mk2) mk2.onclick = () => run(mk2, async () => { S.museInfo = await call('newMuseKey'); S.confirm = null; flash = { text: 'New Muse key made. Give Muse the new instructions; the old key stops working.', kind: 'ok' }; render(); });
+  const mc = $('#b-musecopy'); if (mc) mc.onclick = () => run(mc, async () => {
+    const t = $('#museins'); let okc = false; try { await navigator.clipboard.writeText(t.value); okc = true; } catch(e){}
+    if (!okc) { t.select(); try { okc = document.execCommand('copy'); } catch(e){} }
+    flash = okc ? { text: 'Muse instructions copied.', kind: 'ok' } : { text: 'Copying was blocked. Select the text in the box and copy it.', kind: 'err' }; render(); });
   const to = $('#b-tvout'); if (to) to.onclick = () => { S.confirm = 'tvout'; render(); };
   const to2 = $('#b-tvout2'); if (to2) to2.onclick = () => run(to2, async () => { await call('tvSignOut'); S.confirm = null; S.tvUrl = ''; s.tvs = 0; flash = { text: 'Every TV is signed out. Make a new TV link to set one up again.', kind: 'ok' }; render(); });
   const fp = $('#f-pem'); if (fp) fp.onsubmit = e => { e.preventDefault(); run($('#b-pem'), async () => done(await call('setPersonal', { email: $('#pem').value }), 'Personal Gmail saved.')); };

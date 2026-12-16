@@ -241,4 +241,29 @@ console.log('weather');
   api('dashboard', { token: T });
   ok(env.fetchLog.filter(u => u.indexOf('open-meteo') >= 0).length === n, 'weather is cached between loads');
 }
+console.log('muse');
+{
+  r = api('museInfo', { token: T });
+  ok(r.ok && /^[a-f0-9]{40}$/.test(r.data.key), 'Muse key made');
+  const K = r.data.key;
+  ok(!post({ muse: 'screenshot', key: 'nope', image: 'AAAA' }).ok, 'wrong key refused');
+  ok(api('museFeed', { token: T }).data.live === false, 'nothing to show at first');
+  const big = 'A'.repeat(200000), CO = api('dashboard', { token: T }).data.companies[0].name;
+  r = post({ muse: 'screenshot', key: K, image: 'data:image/jpeg;base64,' + big, company: CO.toLowerCase(), note: 'Opening Paymo' });
+  ok(r.ok && r.expires === 180, 'screenshot taken, kept 3 minutes');
+  let f = api('museFeed', { token: T }).data;
+  ok(f.live && f.shot.img === 'data:image/jpeg;base64,' + big && f.shot.company === CO && f.shot.note === 'Opening Paymo' && !f.ask, 'TV gets the whole picture back from chunks');
+  ok(!api('museFeed', { token: T, have: f.shot.id }).data.shot.img, 'picture not resent when the TV already has it');
+  ok(!post({ muse: 'screenshot', key: K, image: '<script>' }).ok && !post({ muse: 'screenshot', key: K, image: 'A'.repeat(6000001) }).ok, 'bad or huge pictures refused');
+  r = post({ muse: 'ask', key: K, question: 'Send the invoice to <b>Acme</b>?', options: ['Yes', 'No', 1, 2, 3, 4, 5, 6] });
+  f = api('museFeed', { token: T }).data;
+  ok(r.ok && f.ask.q === 'Send the invoice to <b>Acme</b>?' && f.ask.options.length === 6, 'question shows with up to 6 choices');
+  const since = f.ask.since;
+  post({ muse: 'ask', key: K, question: 'Send the invoice to <b>Acme</b>?' });
+  ok(api('museFeed', { token: T }).data.ask.since === since, 'resending the same question keeps the wait time');
+  ok(post({ muse: 'done', key: K }).ok && !api('museFeed', { token: T }).data.ask && api('museFeed', { token: T }).data.live, 'done clears the question, screenshot stays');
+  ok(post({ muse: 'clear', key: K }).ok && api('museFeed', { token: T }).data.live === false, 'clear removes the panel');
+  ok(!api('museFeed', {}).ok, 'needs a login');
+  ok(api('newMuseKey', { token: T }).data.key !== K && !post({ muse: 'done', key: K }).ok, 'new key stops the old one');
+}
 console.log('\n' + pass + ' passed');
