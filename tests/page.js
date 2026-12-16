@@ -122,7 +122,7 @@ const text = () => w.document.getElementById('app').textContent;
   ok($('.wx') && /Toms River/.test($('.wx').textContent) && $$('.wx .wh > div').length === 4, 'TV shows the weather with 4 hours');
   ok(!$('#b-out') && !$('#b-ra'), 'nothing to click on the TV except the view switch');
   ok(!/undefined|NaN|\[object/.test(text()), 'no undefined/NaN on TV view');
-  $('[data-mode="phone"]').click(); await wait(40);
+  $('[data-mode="normal"]').click(); await wait(40);
   ok($('.dk') && !$('.tv'), 'Phone view link on the TV goes back to the normal view (desktop at this width)');
   ok(!errors.length, 'no page errors ' + errors.join(';'));
   console.log('\n' + pass + ' passed'); process.exit(0);
