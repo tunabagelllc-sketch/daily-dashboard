@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.4">
+<meta name="dd-version" content="2.5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -198,6 +198,43 @@ button svg{flex:none}
 .wx .wh{display:flex;gap:.6em}.wx .wh div{display:flex;flex-direction:column;align-items:center;gap:.2em;min-width:3.2em}.wx .wh span{font-size:.85em;color:var(--mute)}.wx .wh svg{width:1.4em;height:1.4em}.wx .wh b{font-size:1.05em}.wx .wh small{font-size:.75em;color:var(--brand);min-height:1em}
 .wxp{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:14px}
 .wxp b{font-size:22px}.wxp span{color:var(--mute)}.wxp .wxh{flex-basis:100%;font-size:12px}
+.tv section,.ph section,.dk section{margin:0}
+body.deskmode .wrap{max-width:none;padding:24px 28px 40px}
+.dk{max-width:1600px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.dkh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
+.dkh .tl{display:flex;align-items:baseline;gap:14px}.dkh .clk{font-size:34px;font-weight:700;letter-spacing:-.02em}.dkh .dt{font-size:19px;font-weight:600;color:var(--mute)}
+.dkh .live{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);margin-top:4px}
+.dk .stats{display:flex;gap:12px}.dk .stats .st{padding:14px 18px;border-radius:14px}.dk .stats .st b{font-size:40px}.dk .stats .st span{font-size:16px}.dk .stats .st small{font-size:14px}
+.dkneed{background:var(--orgbg);border:1px solid var(--orgln);border-radius:14px;padding:12px 18px 4px}
+.dkneed .sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:6px}.dkneed h2{margin:0;font-size:17px;color:var(--org)}.dkneed .sh span{font-size:13px;color:#E6B392}
+.dkneed .nr{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--orgln)}
+.dkneed .nt{flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:3px}.dkneed .nt small{color:var(--mute);font-size:13px}
+.dkneed select{width:auto;min-width:170px;min-height:40px;padding:6px 10px;font-size:14px}.dkneed button{min-height:40px}
+.dkb{display:flex;gap:20px;align-items:flex-start}
+.dkm{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:12px}
+.dkm .lbl .fl{order:3;font-size:14px;font-weight:400;letter-spacing:0;color:var(--mute);white-space:nowrap}.dkm .lbl .fl a{color:var(--brand)}
+.dkcols{display:flex;gap:14px;align-items:flex-start}
+.dkcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.dkcol .ch{font-size:18px;font-weight:700;display:flex;gap:10px;align-items:baseline}.dkcol .ch span{color:var(--mute)}.dkcol .ch.red{color:var(--org)}.dkcol .ch.bl{color:var(--brand)}
+.dc{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;padding:11px 12px 11px 14px;color:var(--ink);text-decoration:none}
+.dc:hover{background:#1C212A;border-color:#3A4452;border-left-color:var(--c)}.dc:hover .src{border-color:#4A5566}
+.dcb{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}.dcb .tt{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.dcb .tm{font-size:13px}.dcb .wh{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.dka{flex:none;width:420px;display:flex;flex-direction:column;gap:16px}
+.dka .psec .sh{align-items:center}
+.dkw{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:12px}
+.dkw .r{display:flex;align-items:center;gap:14px}.dkw .tp b{display:block;font-size:40px;line-height:1}.dkw .tp span{font-size:13px;color:var(--mute)}
+.dkw .dd{display:flex;flex-direction:column;gap:3px;margin-left:6px}.dkw .dd b{font-size:16px}.dkw .dd span{font-size:13px;color:var(--mute)}.dkw .dd i{font-style:normal;font-weight:700;color:var(--ink)}
+.dkw .hrs{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px}
+.dkw .hrs div{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:52px}.dkw .hrs span{font-size:13px;color:var(--mute)}.dkw .hrs b{font-size:16px}.dkw .hrs small{font-size:12px;color:var(--brand);min-height:15px}
+.dktiles{display:flex;gap:10px}
+.dkt{flex:1 1 0;min-width:0;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;padding:6px 8px 10px;display:flex;flex-direction:column;gap:4px}
+.dkt.on{border-color:var(--c);background:#1C2230}
+.dkf{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:0;background:transparent;padding:4px;min-height:0;text-align:left;width:100%;border-radius:8px}
+.dkf:hover{background:#1C212A}.dkf b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.dkf span{font-size:13px;font-weight:400;color:var(--mute)}
+.dkf i{font-style:normal;font-weight:700;color:var(--ink)}.dkf i.bl{color:var(--brand)}.dkf em{font-style:normal;font-weight:700;color:var(--org)}
+.dkt .acts{display:flex;gap:6px;padding:0 4px}
+@media(max-width:1250px){.dka{width:360px}.dk .stats .st b{font-size:32px}.dktiles{flex-wrap:wrap}.dkt{flex:1 1 180px}}
 .vfoot{text-align:center;font-size:13px;color:var(--mute);padding:18px 0 4px}.vfoot a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}h1{font-size:23px}.tile .n{font-size:30px}.card{padding:14px}.row>*{flex-basis:100%}}
 /* ---- 2.0: dark look, TV view and phone view ---- */
@@ -346,7 +383,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.4';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.5';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -496,6 +533,7 @@ function render(){
   const V = { home: [homeView, bindHome], settings: [settingsView, bindSettings], users: [usersView, bindUsers], activity: [activityView, () => {}] }[S.view] || [homeView, bindHome];
   const tv = S.view === 'home' && !!S.data.dash && isTV();
   document.body.classList.toggle('tvmode', tv);
+  document.body.classList.toggle('deskmode', S.view === 'home' && !!S.data.dash && !tv && isDesk());
   el.innerHTML = tv ? V[0]() : shell(V[0]());
   const bo = $('#b-out'); if (bo) bo.onclick = e => { e.preventDefault(); run(null, async () => { try { await call('logout'); } catch(x){} signedOut(); }); };
   $$('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); go(b.dataset.go); });
@@ -519,7 +557,8 @@ const PALETTE = ['#7FA6FF','#F2A65A','#B69CFF','#5CC8DC','#F08BB4','#E3C26B','#A
 const PCOL = '#7EE2A8';
 function coColor(name){ if (name === 'Personal') return PCOL; const d = S.data.dash; const i = d ? d.companies.findIndex(c => c.name === name) : -1; return i < 0 ? '#8B95A5' : PALETTE[i % PALETTE.length]; }
 function lateTxt(n){ return n === 1 ? '1 day late' : n + ' days late'; }
-function isTV(){ const m = get('dd_mode'); if (m === 'tv') return true; if (m === 'phone') return false; return window.innerWidth >= 1200; }
+function isTV(){ return get('dd_mode') === 'tv'; }   // only the TV link (or "TV view") turns this on
+function isDesk(){ return !isTV() && window.innerWidth >= 1000; }
 const ICON_EXT = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
 const ICON_HOME = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/></svg>';
 function src(t){ return `<a class="src" href="${esc(t.link)}" target="_blank" rel="noopener" title="Open in ${esc(t.src)} to complete it">${esc(t.src)}${ICON_EXT}</a>`; }
@@ -581,7 +620,7 @@ function tvView(d){
   const pb = p.box;
   return `<div class="tv">
     <header class="tvh"><div class="tl"><div><span class="clk" id="clk">${esc(tclock(now))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
-      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} · <a href="#" data-mode="phone">Phone view</a></div></div>
+      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} · <a href="#" data-mode="normal">Exit TV view</a></div></div>
       ${wxTV(d.weather)}</header>
     <div class="tvb">
       <main class="tvw">
@@ -627,27 +666,12 @@ function tick(){
 }
 
 // ---- phone and small screens ----
-function phoneView(d){
+function parts(d){
   const t = d.totals, p = d.personal, cos = d.companies;
   const opts = cos.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('');
   const setupMsg = !d.connected ? `<div class="msg info">No Paymo account is connected yet. ${isAdmin() ? '<a href="#" data-go="settings">Connect one in Settings</a>.' : 'Ask the admin to connect one.'}</div>` : '';
   const errs = d.sync.errors.length ? `<div class="msg err">Last Paymo sync had a problem: ${esc(d.sync.errors.join(' · '))}</div>` : '';
   const old = isAdmin() && d.oldScripts && d.oldScripts.length ? `<div class="msg info">${plural(d.oldScripts.length, 'Gmail account')} still run the old script, so their calendar and Google Tasks don't show yet. Copy the new one from <a href="#" data-go="settings">Settings</a>.</div>` : '';
-  const stat = (n, l, cls, sub) => `<div class="pst1 ${cls || ''}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
-  // tasks
-  const W = [['overdue', 'Overdue', 'red'], ['today', 'Today', 'bl'], ['tomorrow', 'Tomorrow', '']];
-  let w = S.when || (t.overdue ? 'overdue' : 'today');
-  const inW = d.tasks.filter(x => x.when === w);
-  const NEED = 'Needs a company';
-  let f = S.coFilter || 'All';
-  if (f !== 'All' && f !== NEED && !cos.some(c => c.name === f)) f = S.coFilter = 'All';
-  const cnt = n => inW.filter(x => n === NEED ? !x.company : x.company === n).length;
-  const chips = [['All', inW.length]].concat(cos.map(c => [c.name, cnt(c.name)]).filter(c => c[1] || c[0] === f));
-  if (cnt(NEED)) chips.push([NEED, cnt(NEED)]);
-  const list = inW.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
-  const card = x => `<div class="pc" style="--c:${coColor(x.company)}"><div class="pcb"><div class="tt">${esc(x.task)}</div>
-    <div class="tm"><span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}</div></div>${src(x)}</div>`;
-  const tasksHtml = list.length ? list.map(card).join('') : `<div class="none">${f === 'All' ? (w === 'overdue' ? 'Nothing overdue.' : w === 'today' ? 'Nothing due today.' : 'Nothing due tomorrow.') : 'Nothing here for ' + esc(f) + '.'}</div>`;
   // needs a company
   const un = d.unassigned;
   const unSec = un.length ? `<section class="psec" aria-labelledby="na"><div class="sh"><h2 id="na">Needs a company</h2></div>
@@ -677,6 +701,26 @@ function phoneView(d){
       ${d.looseInboxes.map(b => `<div class="lrow"><span>${esc(b.email)}</span><span><b class="bl">${b.unread}</b> unread</span></div>`).join('')}</section>` : '';
   const pb = p.box;
   const pRow = x => `<div class="ptr"><div class="pcb"><div class="tt">${esc(x.task)}</div><div class="tm">${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : `<span class="pl g">${x.when === 'tomorrow' ? 'Tomorrow' : x.noDate ? 'No date' : 'Today'}</span>`}</div></div>${src(x)}</div>`;
+  return { opts, setupMsg, errs, old, unSec, day, sched, coTile, loose, pb, pRow };
+}
+function phoneView(d){
+  const t = d.totals, p = d.personal, cos = d.companies;
+  const { opts, setupMsg, errs, old, unSec, day, sched, coTile, loose, pb, pRow } = parts(d);
+  const stat = (n, l, cls, sub) => `<div class="pst1 ${cls || ''}"><b>${n}</b><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  // tasks
+  const W = [['overdue', 'Overdue', 'red'], ['today', 'Today', 'bl'], ['tomorrow', 'Tomorrow', '']];
+  let w = S.when || (t.overdue ? 'overdue' : 'today');
+  const inW = d.tasks.filter(x => x.when === w);
+  const NEED = 'Needs a company';
+  let f = S.coFilter || 'All';
+  if (f !== 'All' && f !== NEED && !cos.some(c => c.name === f)) f = S.coFilter = 'All';
+  const cnt = n => inW.filter(x => n === NEED ? !x.company : x.company === n).length;
+  const chips = [['All', inW.length]].concat(cos.map(c => [c.name, cnt(c.name)]).filter(c => c[1] || c[0] === f));
+  if (cnt(NEED)) chips.push([NEED, cnt(NEED)]);
+  const list = inW.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
+  const card = x => `<div class="pc" style="--c:${coColor(x.company)}"><div class="pcb"><div class="tt">${esc(x.task)}</div>
+    <div class="tm"><span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}</div></div>${src(x)}</div>`;
+  const tasksHtml = list.length ? list.map(card).join('') : `<div class="none">${f === 'All' ? (w === 'overdue' ? 'Nothing overdue.' : w === 'today' ? 'Nothing due today.' : 'Nothing due tomorrow.') : 'Nothing here for ' + esc(f) + '.'}</div>`;
   return `<div class="ph">
     <header class="phh"><div class="r1"><h1>${esc(dayLabel(d.today).replace(/^(\w+), /, '$1, '))}</h1><span class="up"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>Updated ${esc(tclock(Math.max(d.sync.last, d.sync.gmail)))}</span></div>
       ${wxPhone(d.weather)}
@@ -702,16 +746,76 @@ function phoneView(d){
     <div class="links">${isAdmin() ? '<a href="#" data-go="settings">Settings</a> · ' : ''}<a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div>
   </div>`;
 }
+function deskView(d){
+  const t = d.totals, p = d.personal, cos = d.companies;
+  const { opts, setupMsg, errs, old, day, sched, loose, pb, pRow } = parts(d);
+  const NEED = 'Needs a company';
+  let f = S.coFilter || 'All';
+  if (f !== 'All' && f !== NEED && !cos.some(c => c.name === f)) f = S.coFilter = 'All';
+  const shown = d.tasks.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
+  const stat = (n, l, sub, cls) => `<div class="st ${cls || ''}"><div><b>${n}</b><span>${l}</span></div><small>${sub}</small></div>`;
+  const card = x => `<a class="dc" href="${esc(x.link)}" target="_blank" rel="noopener" style="--c:${coColor(x.company)}" title="Open in ${esc(x.src)} to complete it">
+      <div class="dcb"><div class="tt">${esc(x.task)}</div><div class="tm"><span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}</div></div>
+      <span class="src">${esc(x.src)}${ICON_EXT}</span></a>`;
+  const col = (w, title, cls) => { const L = shown.filter(x => x.when === w); return `<div class="dkcol"><div class="ch ${cls}">${title}<span>${L.length}</span></div>
+      ${L.length ? L.map(card).join('') : `<div class="none">${w === 'overdue' ? 'Nothing overdue' : w === 'today' ? 'Nothing due today' : 'Nothing due tomorrow'}${f === 'All' ? '' : ' for ' + esc(f)}.</div>`}</div>`; };
+  const un = d.unassigned;
+  const unSec = un.length ? `<section class="dkneed" aria-labelledby="na"><div class="sh"><h2 id="na">${un.length === 1 ? '1 task needs' : un.length + ' tasks need'} a company</h2><span>From Paymo clients that aren't matched yet</span></div>
+      ${un.map((r, i) => `<div class="nr"><div class="nt"><b>${esc(r.task)}</b>${r.late ? ` <span class="pl late">${lateTxt(r.late)}</span>` : ''}<small>${esc(r.accountName)} · ${esc([r.client, r.project].filter(Boolean).join(' · ') || 'No client')}</small></div>
+        <label class="opt"><input type="checkbox" id="al-${i}" checked> Always for ${esc(r.client || r.project || 'this project')}</label>
+        <label class="sr" for="as-${i}">Company for ${esc(r.task)}</label><select id="as-${i}"><option value="">Choose a company…</option>${opts}</select><button class="primary" data-assign="${i}">Assign</button></div>`).join('')}</section>` : '';
+  const tile = c => { const unread = c.inboxes.reduce((n, b) => n + b.unread, 0), emails = c.inboxes.map(b => b.email), asked = c.inboxes.some(b => b.asked), stale = c.inboxes.some(b => b.stale);
+    return `<div class="dkt${f === c.name ? ' on' : ''}" style="--c:${coColor(c.name)}">
+      <button class="dkf" data-cof="${esc(f === c.name ? 'All' : c.name)}" aria-pressed="${f === c.name}" title="${f === c.name ? 'Show all companies' : 'Show only ' + esc(c.name)}"><b>${esc(c.name)}</b>
+        <span><i>${c.today}</i> today · ${c.overdue ? `<em>${c.overdue} late</em>` : '0 late'} · ${c.inboxes.length ? `<i class="bl">${unread}</i> unread` : 'no Gmail'}${stale ? ' <span class="pl late">Not reporting</span>' : ''}</span></button>
+      <div class="acts">${c.muse ? `<a class="ib" href="${esc(c.muse)}" target="_blank" rel="noopener" aria-label="Open ${esc(c.name)} Muse AI chat" title="Muse AI chat">${ICON_CHAT}</a>` : ''}
+        ${c.inboxes.length ? `<button class="ib${asked ? ' on' : ''}" data-ask="${esc(emails.join(','))}" aria-label="Refresh ${esc(c.name)} Gmail" title="Refresh Gmail">${ICON_REFRESH}</button>` : isAdmin() ? `<button class="lgm" data-gmail="${esc(c.name)}">+ Gmail</button>` : ''}</div></div>`; };
+  const w = d.weather;
+  const wx = w ? `<section class="dkw" aria-label="Weather in ${esc(w.place)}"><div class="r">${wxIcon(w.icon, 52)}<div class="tp"><b>${w.temp}°</b><span>${esc(w.place)}</span></div>
+      <div class="dd"><b>${esc(w.text)}</b><span>Feels like ${w.feels}° · Wind ${w.wind} mph</span><span>High <i>${w.high}°</i> · Low <i>${w.low}°</i></span></div></div>
+      <div class="hrs">${w.hours.map(h => `<div><span>${esc(h.t)}</span>${wxIcon(h.icon, 22)}<b>${h.temp}°</b><small>${h.pop >= 20 ? h.pop + '%' : ''}</small></div>`).join('')}</div></section>` : '';
+  const filt = f === 'All' ? 'Showing all companies · click a company tile at the bottom to filter' : `Showing only <b>${esc(f)}</b> · <a href="#" data-cof="All">Show all</a>`;
+  return `<div class="dk">
+    <header class="dkh"><div><div class="tl"><span class="clk" id="clk">${esc(tclock(Date.now()))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
+      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))}</div></div>
+      <div class="ctrls"><button id="b-rp">${ICON_REFRESH}Refresh Paymo</button><button id="b-rg">${ICON_REFRESH}Refresh Gmail</button><button id="b-ra" class="primary">${ICON_REFRESH}Refresh all</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}</div></header>
+    ${noteHtml()}${setupMsg}${errs}${old}
+    <div class="stats">
+      ${stat(t.overdue, 'Overdue', t.oldestLate ? 'Oldest ' + lateTxt(t.oldestLate) : 'Nothing late', t.overdue ? 'red' : '')}
+      ${stat(t.today, 'Due today', 'Paymo + Google Tasks')}
+      ${stat(t.tomorrow, 'Tomorrow', esc(dayLabel(d.tomorrow).split(',')[0]))}
+      ${stat(t.meetings, t.meetings === 1 ? 'Meeting' : 'Meetings', t.nextMeeting ? 'Next ' + esc(tclock(t.nextMeeting)) : 'None left today')}
+      ${stat(t.unread, 'Unread', plural(t.inboxes, 'work inbox').replace('inboxs', 'inboxes'), 'bl')}
+    </div>
+    ${unSec}
+    <div class="dkb">
+      <main class="dkm"><div class="lbl">WORK<span class="fl">${filt}</span></div>
+        <div class="dkcols">${col('overdue', 'Overdue', 'red')}${col('today', 'Today', 'bl')}${col('tomorrow', 'Tomorrow', '')}</div></main>
+      <aside class="dka">${wx}
+        <section class="psec" aria-labelledby="sc"><div class="sh"><h2 id="sc">Schedule</h2>
+          <div class="seg sm" role="group" aria-label="Which days">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Week']].map(x => `<button data-day="${x[0]}" aria-pressed="${day === x[0]}" class="${day === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div></div>
+          <div class="plist2">${sched}</div></section>
+        <section class="pper" aria-labelledby="pe"><div class="sh"><h2 id="pe">${ICON_HOME}Personal</h2><span>Not in work totals</span></div>
+          <div class="g3"><div class="pst1"><b>${p.today}</b><span>Tasks today</span></div><div class="pst1 ${p.overdue ? 'o' : ''}"><b>${p.overdue}</b><span>Overdue</span></div><div class="pst1 g"><b>${pb ? pb.unread : '–'}</b><span>Unread</span></div></div>
+          ${p.tasks.length ? p.tasks.map(pRow).join('') : `<div class="none">${pb ? 'No personal tasks due.' : 'Your personal Gmail (' + esc(p.email) + ') isn’t linked yet.'}</div>`}
+          ${pb ? `<div class="lrow"><span>${ICON_MAIL} ${esc(pb.email)}</span><button class="ib${pb.asked ? ' on' : ''}" data-ask="${esc(pb.email)}" aria-label="Refresh personal Gmail">${ICON_REFRESH}</button></div>` : isAdmin() ? `<button class="lgm wide" data-gmail="">+ Link personal Gmail</button>` : ''}
+        </section>
+        ${loose}</aside>
+    </div>
+    <div class="dktiles">${cos.map(tile).join('')}</div>
+    <div class="links"><a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div>
+  </div>`;
+}
 function k0(x, d){ return x === d.today ? 'Today' : x === d.tomorrow ? 'Tomorrow' : dayLabel(x); }
 function homeView(){
   const d = S.data.dash;
   if (!d) return spinner();
-  return isTV() ? tvView(d) : phoneView(d);
+  return isTV() ? tvView(d) : isDesk() ? deskView(d) : phoneView(d);
 }
 function bindHome(){
   document.body.classList.toggle('tvmode', !!S.data.dash && isTV());
   if (isTV()) { (window.requestAnimationFrame || setTimeout)(fitLists); setTimeout(fitLists, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLists); }
-  $$('[data-mode]').forEach(a => a.onclick = e => { e.preventDefault(); set('dd_mode', a.dataset.mode === 'tv' ? 'tv' : (window.innerWidth >= 1200 ? 'phone' : '')); render(); window.scrollTo(0, 0); });
+  $$('[data-mode]').forEach(a => a.onclick = e => { e.preventDefault(); set('dd_mode', a.dataset.mode === 'tv' ? 'tv' : ''); render(); window.scrollTo(0, 0); });
   $$('[data-when]').forEach(b => b.onclick = () => { S.when = b.dataset.when; S.coFilter = 'All'; render(); });
   $$('[data-day]').forEach(b => b.onclick = () => { S.day = b.dataset.day; render(); });
   $$('[data-cof]').forEach(b => b.onclick = () => { S.coFilter = b.dataset.cof; render(); });
@@ -739,7 +843,7 @@ function bindHome(){
 }
 function later(){ clearTimeout(S.askTimer); S.askTimer = setTimeout(async () => { if (S.view === 'home' && S.me) { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000); }
 let lastTV = null;
-window.addEventListener('resize', () => { if (S.view !== 'home' || !S.data.dash) return; const tv = isTV(); if (tv !== lastTV) { lastTV = tv; render(); } else if (tv) fitLists(); });
+window.addEventListener('resize', () => { if (S.view !== 'home' || !S.data.dash) return; const m = isTV() ? 'tv' : isDesk() ? 'desk' : 'phone'; if (m !== lastTV) { lastTV = m; render(); } else if (m === 'tv') fitLists(); });
 setInterval(tick, 10000);
 
 // ---------------- settings ----------------

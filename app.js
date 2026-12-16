@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.4';
+  var VERSION = '2.5';
   var UPDATES = [
+    ['2.5', 'Dec 16, 2026', 'Desktop view on computers: the TV layout but clickable, with refresh buttons, assigning, company filters and scrolling. The full-screen TV view now only opens from the TV link.'],
     ['2.4', 'Dec 15, 2026', 'Weather for Toms River on the TV and the phone: now, today\'s high and low, and the next 8 hours.'],
     ['2.3', 'Dec 15, 2026', 'Office TV: "Copy just the link" for setting up the Pi from a PC with the setup file.'],
     ['2.2', 'Dec 15, 2026', 'TV link for a Raspberry Pi: boots straight into the TV view with no login. Settings shows the one command to set up the Pi. The mouse pointer hides on the TV.'],

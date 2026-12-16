@@ -32,6 +32,7 @@ post({ email: 'bestyaakovperl@gmail.com', unread: 9, events: [{ id: 'e2', title:
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://example.com/' });
 const w = dom.window;
+Object.defineProperty(w, 'innerWidth', { value: 390, writable: true, configurable: true });
 w.localStorage.setItem('dd_token', T);
 w.google = { script: { run: (function mk(s, f) {
   return { withSuccessHandler: h => mk(h, f), withFailureHandler: h => mk(s, h),
@@ -48,7 +49,7 @@ const text = () => w.document.getElementById('app').textContent;
 (async () => {
   await wait(120);
   console.log('phone view');
-  ok($('.ph') && !$('.tv'), 'a 1024px window gets the phone view');
+  ok($('.ph') && !$('.tv') && !$('.dk'), 'a phone-width window gets the phone view');
   ok($$('.g3 .pst1').length >= 3 && /Overdue/.test(text()), 'work numbers shown');
   ok($('.seg [data-when="overdue"]').classList.contains('on'), 'starts on Overdue when something is overdue');
   ok(/Layout/.test($('.plist').textContent) && /days late/.test($('.plist').textContent), 'overdue Paymo task listed with how late');
@@ -100,9 +101,21 @@ const text = () => w.document.getElementById('app').textContent;
   $$('[data-sub="users"]')[0].click(); await wait(60);
   ok(/People who can log in/.test(text()), 'users page');
 
-  console.log('tv view');
-  w.localStorage.setItem('dd_mode', 'tv');
+  console.log('desktop view');
   $$('[data-go="home"]')[0].click(); await wait(120);
+  w.innerWidth = 1440; w.dispatchEvent(new w.Event('resize')); await wait(40);
+  ok($('.dk') && !$('.tv') && w.document.body.classList.contains('deskmode') && !w.document.body.classList.contains('tvmode'), 'a computer-width window gets the desktop view, not the TV');
+  ok($$('.dkcol').length === 3 && $$('a.dc').length >= 3 && $$('a.dc').every(a => /^https:\/\//.test(a.getAttribute('href')) && a.target === '_blank'), 'task cards are links that open the task');
+  ok($('#b-rp') && $('#b-rg') && $('#b-ra') && $('#b-out'), 'refresh buttons and log out on desktop');
+  const before = $$('a.dc').length;
+  $('.dkf[data-cof="Fleishigs"]').click(); await wait(30);
+  ok($$('a.dc').length < before && $$('a.dc').every(a => /Fleishigs/.test(a.textContent)) && $('.dkt.on'), 'clicking a company tile filters the columns');
+  $('.dkf[data-cof="All"]').click(); await wait(30);
+  ok($$('a.dc').length === before, 'clicking it again shows all');
+  ok($('.dkw') && /38°/.test($('.dkw').textContent), 'weather on desktop');
+  ok(!/undefined|NaN|\[object/.test(text()), 'no undefined/NaN on desktop view');
+  console.log('tv view');
+  $('[data-mode="tv"]').click(); await wait(120);
   ok($('.tv') && w.document.body.classList.contains('tvmode'), 'TV view');
   ok($$('.tvcol').length === 3 && $$('.costrip .ct').length === 7, 'three task columns and company strip');
   ok(/Personal/.test($('.pers').textContent) && /Not in work totals/.test($('.pers').textContent), 'personal panel');
@@ -110,7 +123,7 @@ const text = () => w.document.getElementById('app').textContent;
   ok(!$('#b-out') && !$('#b-ra'), 'nothing to click on the TV except the view switch');
   ok(!/undefined|NaN|\[object/.test(text()), 'no undefined/NaN on TV view');
   $('[data-mode="phone"]').click(); await wait(40);
-  ok($('.ph'), 'switch back to phone view');
+  ok($('.dk') && !$('.tv'), 'Phone view link on the TV goes back to the normal view (desktop at this width)');
   ok(!errors.length, 'no page errors ' + errors.join(';'));
   console.log('\n' + pass + ' passed'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });
