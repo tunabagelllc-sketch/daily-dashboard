@@ -1056,7 +1056,12 @@ ${m.url}
 2) When you're waiting for an answer from me, send the question (send it again every 30 seconds while still waiting):
 {"muse":"ask","key":"${m.key}","question":"The question you need answered","options":["Yes","No"]}
 
-3) When I've answered, clear the question:
+3) I can answer from the dashboard on my computer or phone. When I do, the reply to your next "ask", "screenshot" or "check" call includes my answer:
+{"ok":true,"answer":"Skip","question":"Save or skip this bill?"}
+Use that answer and carry on. To only check for an answer, send:
+{"muse":"check","key":"${m.key}"}
+
+4) Once you have my answer (from the dashboard or from the chat), clear the question:
 {"muse":"done","key":"${m.key}"}
 
 "company" and "options" are optional. If nothing is sent for 3 minutes, the Muse panel disappears from the TV by itself.
