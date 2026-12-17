@@ -241,6 +241,28 @@ console.log('weather');
   api('dashboard', { token: T });
   ok(env.fetchLog.filter(u => u.indexOf('open-meteo') >= 0).length === n, 'weather is cached between loads');
 }
+console.log('check off');
+{
+  let d = api('dashboard', { token: T }).data;
+  const x = d.tasks.find(t => t.src === 'Paymo');
+  const n0 = d.tasks.filter(t => t.src === 'Paymo').length;
+  r = api('completeTask', { token: T, account: x.account, taskId: x.taskId, done: true });
+  const put = env.opts.paymo.puts.slice(-1)[0];
+  ok(r.ok && put.path === 'tasks/' + x.taskId && put.body.complete === true, 'marks the task complete in Paymo');
+  d = api('dashboard', { token: T }).data;
+  ok(!d.tasks.some(t => t.key === x.key) && d.tasks.filter(t => t.src === 'Paymo').length === n0 - 1, 'checked-off task leaves the dashboard');
+  r = api('completeTask', { token: T, account: x.account, taskId: x.taskId, done: false });
+  ok(r.ok && env.opts.paymo.puts.slice(-1)[0].body.complete === false, 'Undo reopens it in Paymo');
+  d = api('dashboard', { token: T }).data;
+  ok(d.tasks.some(t => t.key === x.key), 'and it comes back on the dashboard');
+  ok(!api('completeTask', { token: T, account: x.account, taskId: x.taskId, done: false }).ok, 'cannot undo twice');
+  ok(!api('completeTask', { token: T, account: '3', taskId: x.taskId }).ok && !api('completeTask', { token: T, account: x.account, taskId: 'abc' }).ok, 'bad task refused');
+  ok(!api('completeTask', { account: x.account, taskId: x.taskId }).ok, 'needs a login');
+  env.opts.paymo.putStatus = 403;
+  r = api('completeTask', { token: T, account: x.account, taskId: x.taskId });
+  env.opts.paymo.putStatus = 0;
+  ok(!r.ok && /did not accept/.test(r.error) && api('dashboard', { token: T }).data.tasks.some(t => t.key === x.key), 'when Paymo refuses, the task stays and you see why');
+}
 console.log('muse');
 {
   r = api('museInfo', { token: T });

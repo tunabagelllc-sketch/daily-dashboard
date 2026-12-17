@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.7';
+  var VERSION = '2.8';
   var UPDATES = [
+    ['2.8', 'Dec 17, 2026', 'Check off Paymo tasks from the dashboard: click or tap the circle on a Paymo task to mark it done in Paymo, with Undo for 10 seconds.'],
     ['2.7', 'Dec 16, 2026', 'Desktop fits one screen: smaller task cards, each column scrolls, company tiles stay at the bottom. Weather is off the desktop; the Muse panel is there instead, and you can answer Muse from the computer or phone with its buttons or by typing.'],
     ['2.6.1', 'Dec 16, 2026', 'TV view on a computer: the mouse pointer shows when you move the mouse (it hides again after 3 seconds), and Esc leaves the TV view.'],
     ['2.6', 'Dec 16, 2026', 'Muse on the office TV: Muse can send a browser screenshot every 30 seconds and the question it is waiting on. The TV shows them in a Muse panel, which disappears when Muse sends nothing for 3 minutes. The key and instructions are in Settings.'],
@@ -434,6 +435,22 @@ var App = (function () {
     }
     throw new Error('Paymo kept refusing (' + path + '). It will try again on the next sync.');
   }
+  /** Marks one Paymo task complete (or not complete again, for Undo). */
+  function paymoSetDone_(slot, taskId, done) {
+    var key = keyOf_(slot);
+    if (!key) throw new Error('Paymo account ' + slot + ' has no API key in Settings.');
+    var opts = { method: 'put', contentType: 'application/json', payload: JSON.stringify({ complete: !!done }), muteHttpExceptions: true,
+                 headers: { Authorization: 'Basic ' + Utilities.base64Encode(key + ':x'), Accept: 'application/json' } };
+    for (var attempt = 0; attempt < 3; attempt++) {
+      var r = UrlFetchApp.fetch(PAYMO + 'tasks/' + encodeURIComponent(taskId), opts), code = r.getResponseCode();
+      if (code === 200) return true;
+      if (code === 401 || code === 403) throw new Error('Paymo did not accept the change (error ' + code + '). The API key may not be allowed to edit this task.');
+      if (code === 404) throw new Error('Paymo could not find this task. It may have been deleted. Refresh Paymo.');
+      if (code === 429 || code >= 500) { Utilities.sleep(3000); continue; }
+      throw new Error('Paymo error ' + code + ': ' + String(r.getContentText()).slice(0, 160));
+    }
+    throw new Error('Paymo is busy. Try again in a minute.');
+  }
   function list_(path, key, params) {
     var j = paymoGet_(path, params, key), out = j[path.split('/')[0]];
     return Array.isArray(out) ? out : [];
@@ -615,6 +632,32 @@ var App = (function () {
     });
     boxes.forEach(function (b) { t.unread += b.unread; t.inbox += b.inbox; });
     return t;
+  }
+
+  /** Check off a Paymo task from the dashboard (done: true), or put it back (done: false, for Undo). */
+  function completeTask(a, u) {
+    var slot = String(a.account || ''), id = String(a.taskId || ''), done = a.done !== false;
+    if (!/^[12]$/.test(slot) || !/^\d{1,15}$/.test(id)) throw new Error('That is not a Paymo task.');
+    var c = CacheService.getScriptCache(), ck = 'undo:p' + slot + ':' + id;
+    var lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try {
+      var t = read_('Tasks'), row = null;
+      t.rows.forEach(function (r) { if (String(r.Account) === slot && String(r['Task ID']) === id) row = r; });
+      if (done) {
+        if (!row) throw new Error('That task is no longer on the list. Refresh Paymo.');
+        paymoSetDone_(slot, id, true);
+        var keep = {}; T['Tasks'].forEach(function (k) { keep[k] = row[k] instanceof Date ? dstr_(row[k]) : row[k]; });
+        c.put(ck, JSON.stringify(keep), 3600);
+        replace_('Tasks', t.rows.filter(function (r) { return r !== row; }));
+      } else {
+        var back = null; try { back = JSON.parse(c.get(ck) || 'null'); } catch (x) {}
+        if (!back) throw new Error('Too late to undo here. Open the task in Paymo to reopen it.');
+        paymoSetDone_(slot, id, false);
+        if (!row) replace_('Tasks', t.rows.concat([back]));
+        c.remove(ck);
+      }
+    } finally { lock.releaseLock(); }
+    return { ok: true, done: done };
   }
 
   function taskRows_() {
@@ -1206,7 +1249,7 @@ var App = (function () {
   }
 
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
-  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer };
+  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer, completeTask: completeTask };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
                 getSettings: getSettings, setPersonal: setPersonal, tvLink: tvLink, tvInfo: tvInfo, tvSignOut: tvSignOut, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
                 removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey };
@@ -1222,7 +1265,7 @@ var App = (function () {
       return { ok: true, data: (isAdmin ? ADMIN : USER)[action](args, u) };
     } catch (e) {
       var m = String(e && e.message || e);
-      if (m.indexOf('AUTH:') !== 0 && !/^(Enter|Type|That|Too|Wrong|Pick|Only|You|A PIN|User|Bad|Keep|Two|Up to|The Muse|Nothing|Paymo did not accept|Wrong Muse|Send the|Screenshot is|That question)/.test(m))
+      if (m.indexOf('AUTH:') !== 0 && !/^(Enter|Type|That|Too|Wrong|Pick|Only|You|A PIN|User|Bad|Keep|Two|Up to|The Muse|Nothing|Paymo did not accept|Wrong Muse|Send the|Screenshot is|That question|That task is no|Too late to undo|Paymo could not find|Paymo did not accept the change)/.test(m))
         logError(action + ': ' + m);
       return { ok: false, auth: m.indexOf('AUTH:') === 0, error: m.replace(/^AUTH: /, '') };
     }

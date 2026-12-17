@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0E1116">
-<meta name="dd-version" content="2.7">
+<meta name="dd-version" content="2.8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <title>Daily Dashboard</title>
@@ -241,6 +241,23 @@ body.deskmode .wrap{max-width:none;padding:24px 28px 40px}
 .dc .tm .cn{font-size:12px}.dc .sr2{display:inline-flex;align-items:center;gap:3px;color:var(--mute)}.dc .sr2 svg{width:11px;height:11px}
 .dc .lt{color:var(--org);font-weight:600}.dc .nd{color:var(--mute)}.dc .wh{color:var(--mute);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .dkl{display:flex;flex-direction:column;gap:6px}
+.dc{flex-direction:row!important;align-items:center!important;gap:10px!important}
+.dcl{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;color:var(--ink);text-decoration:none}
+.ck{flex:none;width:22px;height:22px;min-height:0;padding:0;border-radius:50%;border:2px solid #4A5566;background:transparent;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:transparent}
+.ck svg{width:12px;height:12px}
+.ck:hover,.ck:focus-visible{border-color:#9AA6B6;background:#1F2A22;color:#9AA6B6}
+.ck.busy{border-color:#4ADE80;border-top-color:transparent;animation:ckspin .8s linear infinite;cursor:default}
+@keyframes ckspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.ck.busy{animation:none;border-top-color:#4ADE80;opacity:.6}}
+.ck.on{background:#4ADE80;border-color:#4ADE80;color:#0E1116}
+.isdone{background:#14201A!important;border-color:#2E5A3E!important;border-left-color:#4ADE80!important}
+.isdone .tt{text-decoration:line-through;color:var(--mute)}.dn{color:#4ADE80;font-weight:600}
+.undo{flex:none;min-height:0;height:30px;padding:0 10px;border:0;background:none;color:var(--accent,#7FA6FF);font-weight:700;text-decoration:underline;cursor:pointer}
+.ph .ck{width:30px;height:30px;margin:-4px 0}.ph .ck svg{width:16px;height:16px}
+.ph .pc .ck{box-shadow:0 0 0 7px transparent}
+.ph .undo{height:44px;font-size:15px}
+.cktoast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;width:min(440px,calc(100% - 28px));box-sizing:border-box;background:#1C2A20;border:1px solid #2E5A3E;border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.cktoast .tx{flex:1 1 auto}.cktoast button{min-height:40px;background:none;border:0;color:#7FA6FF;font-weight:700;text-decoration:underline;cursor:pointer}
 .dc .tm>*{flex:none}.dc .tm .wh{flex:1 1 auto;min-width:0;white-space:nowrap}
 .dkneed .nr button,.dkneed .nr select{height:34px;min-height:34px;padding-top:0;padding-bottom:0}.dkneed .nr{min-height:0}
 .dkt .lgm{padding:0 8px;font-size:12px;min-height:30px;height:30px}
@@ -271,6 +288,8 @@ body.deskmode .wrap{max-width:none;padding:24px 28px 40px}
 /* Muse panel: computer and phone */
 .mpan{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .mpan.ask{border-color:#6B5A12}
+.mpan[hidden]{display:none!important}
+body.deskmode .cktoast{left:auto;right:24px;transform:none;bottom:96px;width:420px}
 .mpan .sh{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .mpan .sh>div{display:flex;align-items:center;gap:8px}.mpan[data-ix="1"] h2{margin:0;font-size:17px}
 .mpan .sh .mst{display:inline-flex;align-items:center;gap:.45em;font-weight:600;color:#4ADE80}.mpan .sh .mst::before{content:"";width:.55em;height:.55em;border-radius:50%;background:currentColor}
@@ -452,7 +471,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.7';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.8';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -603,7 +622,9 @@ function render(){
   const tv = S.view === 'home' && !!S.data.dash && isTV();
   document.body.classList.toggle('tvmode', tv);
   document.body.classList.toggle('deskmode', S.view === 'home' && !!S.data.dash && !tv && isDesk());
+  const keep = {}; $$('[data-scroll]').forEach(x => keep[x.dataset.scroll] = x.scrollTop);
   el.innerHTML = tv ? V[0]() : shell(V[0]());
+  $$('[data-scroll]').forEach(x => { if (keep[x.dataset.scroll]) x.scrollTop = keep[x.dataset.scroll]; });
   const bo = $('#b-out'); if (bo) bo.onclick = e => { e.preventDefault(); run(null, async () => { try { await call('logout'); } catch(x){} signedOut(); }); };
   $$('[data-go]').forEach(b => b.onclick = e => { e.preventDefault(); go(b.dataset.go); });
   $$('[data-sub]').forEach(b => b.onclick = () => go(b.dataset.sub));
@@ -629,7 +650,47 @@ function lateTxt(n){ return n === 1 ? '1 day late' : n + ' days late'; }
 function isTV(){ return get('dd_mode') === 'tv'; }   // only the TV link (or "TV view") turns this on
 function isDesk(){ return !isTV() && window.innerWidth >= 1000; }
 const ICON_EXT = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
+const ICON_CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
 const ICON_HOME = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v12h14V9"/></svg>';
+// ---- Check off Paymo tasks (computer and phone) ----
+const CK = { busy: {}, done: {}, timer: null };
+function ckState(x){ return CK.done[x.key] ? 'done' : CK.busy[x.key] ? 'busy' : ''; }
+function ckBtn(x, st){
+  if (x.src !== 'Paymo' || !x.taskId) return '';
+  if (st === 'done') return `<span class="ck on" aria-hidden="true">${ICON_CHECK}</span>`;
+  return `<button type="button" class="ck${st === 'busy' ? ' busy' : ''}" data-ck="${esc(x.key)}" ${st === 'busy' ? 'disabled aria-busy="true"' : ''} aria-label="Mark done in Paymo: ${esc(x.task)}" title="Mark done in Paymo">${st === 'busy' ? '' : ICON_CHECK}</button>`;
+}
+function ckToast(){
+  const keys = Object.keys(CK.done); let t = $('#cktoast');
+  if (!keys.length) { if (t) t.remove(); return; }
+  if (!t) { t = document.createElement('div'); t.id = 'cktoast'; t.className = 'cktoast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  const last = keys[keys.length - 1];
+  t.innerHTML = `<span class="ck on" aria-hidden="true">${ICON_CHECK}</span><span class="tx">${keys.length > 1 ? keys.length + ' tasks' : 'Task'} marked done in Paymo</span><button type="button" data-undo="${esc(last)}">Undo</button>`;
+  t.querySelector('[data-undo]').onclick = () => ckUndo(last);
+}
+function ckSettle(){
+  clearTimeout(CK.timer);
+  CK.timer = setTimeout(async () => {
+    CK.done = {}; ckToast();
+    if (S.view === 'home' && !$('#mans-in:focus')) { try { S.data.dash = await call('dashboard'); } catch(e) {} render(); }
+  }, 10000);
+}
+async function ckDo(key){
+  const x = ((S.data.dash && S.data.dash.tasks) || []).find(t => t.key === key);
+  if (!x || CK.busy[key] || CK.done[key]) return;
+  CK.busy[key] = 1; render();
+  try { await call('completeTask', { account: x.account, taskId: x.taskId, done: true }); delete CK.busy[key]; CK.done[key] = { at: Date.now() }; ckSettle(); }
+  catch(e) { delete CK.busy[key]; flash = { text: e.message, kind: 'err' }; }
+  render(); ckToast();
+}
+async function ckUndo(key){
+  const x = ((S.data.dash && S.data.dash.tasks) || []).find(t => t.key === key);
+  if (!x || !CK.done[key]) return;
+  delete CK.done[key]; CK.busy[key] = 1; render(); ckToast();
+  try { await call('completeTask', { account: x.account, taskId: x.taskId, done: false }); flash = { text: 'Reopened in Paymo.', kind: 'ok' }; }
+  catch(e) { flash = { text: e.message, kind: 'err' }; }
+  delete CK.busy[key]; render();
+}
 function src(t){ return `<a class="src" href="${esc(t.link)}" target="_blank" rel="noopener" title="Open in ${esc(t.src)} to complete it">${esc(t.src)}${ICON_EXT}</a>`; }
 function coName(t){ return t.company ? esc(t.company) : '<span class="need">Needs a company</span>'; }
 function dayLabel(ymd){ const [y,m,dd] = ymd.split('-').map(Number); return DAYS[new Date(Date.UTC(y, m-1, dd)).getUTCDay()] + ', ' + MON[m-1] + ' ' + dd; }
@@ -875,8 +936,9 @@ function phoneView(d){
   const chips = [['All', inW.length]].concat(cos.map(c => [c.name, cnt(c.name)]).filter(c => c[1] || c[0] === f));
   if (cnt(NEED)) chips.push([NEED, cnt(NEED)]);
   const list = inW.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
-  const card = x => `<div class="pc" style="--c:${coColor(x.company)}"><div class="pcb"><div class="tt">${esc(x.task)}</div>
-    <div class="tm"><span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}</div></div>${src(x)}</div>`;
+  const card = x => { const st = ckState(x);
+    return `<div class="pc${st === 'done' ? ' isdone' : ''}" style="--c:${coColor(x.company)}">${ckBtn(x, st)}<div class="pcb"><div class="tt">${esc(x.task)}</div>
+    <div class="tm">${st === 'done' ? '<span class="dn">Done in Paymo</span>' : `<span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}`}</div></div>${st === 'done' ? `<button type="button" class="undo" data-undo="${esc(x.key)}">Undo</button>` : src(x)}</div>`; };
   const tasksHtml = list.length ? list.map(card).join('') : `<div class="none">${f === 'All' ? (w === 'overdue' ? 'Nothing overdue.' : w === 'today' ? 'Nothing due today.' : 'Nothing due tomorrow.') : 'Nothing here for ' + esc(f) + '.'}</div>`;
   return `<div class="ph">
     <header class="phh"><div class="r1"><h1>${esc(dayLabel(d.today).replace(/^(\w+), /, '$1, '))}</h1><span class="up"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>Updated ${esc(tclock(Math.max(d.sync.last, d.sync.gmail)))}</span></div>
@@ -912,8 +974,9 @@ function deskView(d){
   if (f !== 'All' && f !== NEED && !cos.some(c => c.name === f)) f = S.coFilter = 'All';
   const shown = d.tasks.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
   const stat = (n, l, sub, cls) => `<div class="st ${cls || ''}"><div><b>${n}</b><span>${l}</span></div><small>${sub}</small></div>`;
-  const card = x => `<a class="dc" href="${esc(x.link)}" target="_blank" rel="noopener" style="--c:${coColor(x.company)}" title="${esc(x.task)}${x.where ? ' · ' + esc(x.where) : ''} · open in ${esc(x.src)} to complete it">
-      <div class="tt">${esc(x.task)}</div><div class="tm"><span class="cn">${coName(x)}</span><span class="sr2">${esc(x.src)}${ICON_EXT}</span>${x.late ? `<span class="lt">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="nd">No date</span>' : ''}${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}</div></a>`;
+  const card = x => { const st = ckState(x);
+    return `<div class="dc${st === 'done' ? ' isdone' : ''}" style="--c:${coColor(x.company)}">${ckBtn(x, st)}<a class="dcl" href="${esc(x.link)}" target="_blank" rel="noopener" title="${esc(x.task)}${x.where ? ' · ' + esc(x.where) : ''} · open in ${esc(x.src)}">
+      <div class="tt">${esc(x.task)}</div><div class="tm">${st === 'done' ? '<span class="dn">Done in Paymo</span>' : `<span class="cn">${coName(x)}</span><span class="sr2">${esc(x.src)}${ICON_EXT}</span>${x.late ? `<span class="lt">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="nd">No date</span>' : ''}${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}`}</div></a>${st === 'done' ? `<button type="button" class="undo" data-undo="${esc(x.key)}">Undo</button>` : ''}</div>`; };
   const col = (w, title, cls) => { const L = shown.filter(x => x.when === w); return `<div class="dkcol"><div class="ch ${cls}">${title}<span>${L.length}</span></div>
       <div class="dkl" data-scroll="${w}">${L.length ? L.map(card).join('') : `<div class="none">${w === 'overdue' ? 'Nothing overdue' : w === 'today' ? 'Nothing due today' : 'Nothing due tomorrow'}${f === 'All' ? '' : ' for ' + esc(f)}.</div>`}</div></div>`; };
   const un = d.unassigned;
@@ -969,6 +1032,8 @@ function homeView(){
   return isTV() ? tvView(d) : isDesk() ? deskView(d) : phoneView(d);
 }
 function bindHome(){
+  $$('[data-ck]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); ckDo(b.dataset.ck); });
+  $$('.dc [data-undo], .pc [data-undo]').forEach(b => b.onclick = e => { e.preventDefault(); ckUndo(b.dataset.undo); });
   document.body.classList.toggle('tvmode', !!S.data.dash && isTV());
   MU.askKey = ''; museApply(); if (!MU.st && !MU.busy) museTick();
   if (isTV()) { (window.requestAnimationFrame || setTimeout)(fitLists); setTimeout(fitLists, 400); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitLists); }

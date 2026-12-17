@@ -105,13 +105,24 @@ const text = () => w.document.getElementById('app').textContent;
   $$('[data-go="home"]')[0].click(); await wait(120);
   w.innerWidth = 1440; w.dispatchEvent(new w.Event('resize')); await wait(40);
   ok($('.dk') && !$('.tv') && w.document.body.classList.contains('deskmode') && !w.document.body.classList.contains('tvmode'), 'a computer-width window gets the desktop view, not the TV');
-  ok($$('.dkcol').length === 3 && $$('a.dc').length >= 3 && $$('a.dc').every(a => /^https:\/\//.test(a.getAttribute('href')) && a.target === '_blank'), 'task cards are links that open the task');
+  ok($$('.dkcol').length === 3 && $$('.dc a.dcl').length >= 3 && $$('.dc a.dcl').every(a => /^https:\/\//.test(a.getAttribute('href')) && a.target === '_blank'), 'task cards are links that open the task');
   ok($('#b-rp') && $('#b-rg') && $('#b-ra') && $('#b-out'), 'refresh buttons and log out on desktop');
-  const before = $$('a.dc').length;
+  const before = $$('.dc a.dcl').length;
   $('.dkf[data-cof="Fleishigs"]').click(); await wait(30);
-  ok($$('a.dc').length < before && $$('a.dc').every(a => /Fleishigs/.test(a.textContent)) && $('.dkt.on'), 'clicking a company tile filters the columns');
+  ok($$('.dc a.dcl').length < before && $$('.dc a.dcl').every(a => /Fleishigs/.test(a.textContent)) && $('.dkt.on'), 'clicking a company tile filters the columns');
   $('.dkf[data-cof="All"]').click(); await wait(30);
-  ok($$('a.dc').length === before, 'clicking it again shows all');
+  ok($$('.dc a.dcl').length === before, 'clicking it again shows all');
+  {
+    const nck = $$('.dc [data-ck]').length;
+    const nP = $$('.dc').filter(c => /Paymo/.test(c.textContent)).length;
+    ok(nck > 0 && nck === nP && !$$('.dc').some(c => /Google Tasks/.test(c.textContent) && c.querySelector('[data-ck]')), 'a check circle on every Paymo card and none on Google Tasks');
+    const b = $('.dc [data-ck]'), key = b.dataset.ck;
+    b.click(); await wait(80);
+    ok($('.dc.isdone') && /Done in Paymo/.test($('.dc.isdone').textContent) && $('.dc.isdone [data-undo]') && $('#cktoast') && /marked done in Paymo/.test($('#cktoast').textContent), 'clicking the circle marks it done, with Undo');
+    ok(!api('dashboard', { token: T }).data.tasks.some(t => t.key === key), 'and it is done on the server');
+    $('.dc.isdone [data-undo]').click(); await wait(80);
+    ok(!$('.dc.isdone') && !$('#cktoast') && api('dashboard', { token: T }).data.tasks.some(t => t.key === key), 'Undo puts it back');
+  }
   ok(!$('.dkw') && $('#muse') && $('#muse').hidden, 'no weather on desktop; Muse panel hidden while Muse is quiet');
   ok($$('.dkl').length === 3 && $$('.dkt').length === 7, 'task lists and company tiles on desktop');
   {

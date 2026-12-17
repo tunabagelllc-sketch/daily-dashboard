@@ -83,6 +83,12 @@ function makeEnv(opts) {
       if (!acct) return resp(401, '{"message":"Unauthorized"}');
       if (false && opts.paymo.limitOnce && !opts.paymo._limited) { opts.paymo._limited = true; return resp(429, '', { 'Retry-After': '1' }); }
       const u = new URL(url), path = u.pathname.replace('/api/', ''), where = u.searchParams.get('where') || '';
+      if (o && String(o.method || '').toLowerCase() === 'put') {
+        fetchLog.push('PAYMO PUT ' + path + ' ' + o.payload);
+        (opts.paymo.puts = opts.paymo.puts || []).push({ key, path, body: JSON.parse(o.payload) });
+        if (opts.paymo.putStatus) return resp(opts.paymo.putStatus, '{"message":"nope"}');
+        return resp(200, JSON.stringify({ tasks: [{ id: Number(path.split('/')[1]), complete: JSON.parse(o.payload).complete }] }));
+      }
       fetchLog.push('PAYMO ' + path + ' ' + where);
       const out = acct(path, where);
       if (out && out.__status) return resp(out.__status, 'bad request');
