@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.9';
+  var VERSION = '3.0';
   var UPDATES = [
+    ['3.0', 'Dec 27, 2026', 'Alerts: when a site goes down you get an email, and once Twilio is filled in under Settings, a text and a phone call. You also get an email and a text when it comes back.'],
     ['2.9', 'Dec 27, 2026', 'Servers: shows whether each of your sites is up and when it was last checked, about every 10 minutes. Edit the list in Settings, which also shows how much of Google\'s daily limits this dashboard uses.'],
     ['2.8', 'Dec 17, 2026', 'Check off Paymo tasks from the dashboard: click or tap the circle on a Paymo task to mark it done in Paymo, with Undo for 10 seconds.'],
     ['2.7', 'Dec 16, 2026', 'Desktop fits one screen: smaller task cards, each column scrolls, company tiles stay at the bottom. Weather is off the desktop; the Muse panel is there instead, and you can answer Muse from the computer or phone with its buttons or by typing.'],
@@ -630,7 +631,7 @@ var App = (function () {
     var c = cache_(), st = json_('SITE_STATE', { last: 0, by: {} }), now = Date.now();
     if (!force && now - (st.last || 0) < SITE_EVERY - 30000) return false;
     if (c.get('sites:busy')) return false;             // the TV and the computer asked at the same moment
-    c.put('sites:busy', '1', 240);
+    c.put('sites:busy', '1', 360);
     try {
       var by = {}, all = siteList_(), due = all.filter(function (x) {
         var o = st.by[x.url]; if (o) by[x.url] = o;
@@ -642,11 +643,27 @@ var App = (function () {
         Utilities.sleep(3000);
         ask_(again.map(function (i) { return due[i]; })).forEach(function (g, k) { if (g) got[again[k]] = g; });
       }
+      // Was up, now down: wait 20 seconds and try once more, so a hiccup never causes a phone call.
+      var fell = due.map(function (x, i) { return i; }).filter(function (i) { var o = by[due[i].url]; return got[i] && !got[i].up && o && o.up; });
+      if (fell.length) {
+        Utilities.sleep(20000);
+        ask_(fell.map(function (i) { return due[i]; })).forEach(function (g, k) { if (g) got[fell[k]] = g; });
+      }
+      // Every site unreachable at once, on different hosts, is Google's connection and not the sites.
+      if (due.length > 2 && got.every(function (g) { return g && g.dead; })) {
+        logError('Servers: Google could not reach any site, so this check was not counted.');
+        st.last = Date.now(); props_().setProperty('SITE_STATE', JSON.stringify(st));
+        return true;
+      }
+      var down = [], back = [];
       due.forEach(function (x, i) {
         var g = got[i], o = by[x.url]; if (!g) return;
+        if (o && o.up && !g.up) down.push({ name: x.name, url: x.url, why: g.why });
+        if (o && !o.up && g.up) back.push({ name: x.name, url: x.url, since: o.since });
         by[x.url] = { up: g.up, why: g.why, dead: !!g.dead, at: Date.now(), since: o && o.up === g.up ? o.since : Date.now() };
       });
-      props_().setProperty('SITE_STATE', JSON.stringify({ last: Date.now(), by: by }));
+      props_().setProperty('SITE_STATE', JSON.stringify({ last: Date.now(), by: by }));   // saved before alerting, so nothing is sent twice
+      if (down.length || back.length) tell_(down, back);
     } finally { c.remove('sites:busy'); }
     return true;
   }
@@ -667,6 +684,68 @@ var App = (function () {
     props_().setProperty('SITES', JSON.stringify(out));
     checkSites_(true);
     return getSettings();
+  }
+
+  // ---------- alerts: email, and a text and a phone call through Twilio ----------
+  function alerts_() {
+    var a = json_('ALERTS', {});
+    return { email: a.email === undefined ? (adminEmails_()[0] || '') : a.email, sid: a.sid || '', from: a.from || '', to: a.to || '',
+             sms: a.sms !== false, call: a.call !== false, token: props_().getProperty('TWILIO_TOKEN') || '' };
+  }
+  function twReady_(a) { return !!(a.sid && a.token && a.from && a.to); }
+  function alertInfo_() {
+    var a = alerts_();
+    return { email: a.email, sid: a.sid, from: a.from, to: a.to, sms: a.sms, call: a.call, token: mask_(a.token), ready: twReady_(a) };
+  }
+  function twilio_(a, what, body) {
+    var r = UrlFetchApp.fetch('https://api.twilio.com/2010-04-01/Accounts/' + a.sid + '/' + what + '.json', {
+      method: 'post', payload: body, muteHttpExceptions: true, headers: { Authorization: 'Basic ' + Utilities.base64Encode(a.sid + ':' + a.token) } });
+    if (r.getResponseCode() < 300) return;
+    var m = ''; try { m = JSON.parse(r.getContentText()).message || ''; } catch (e) {}
+    throw new Error('Twilio said: ' + (m || 'error ' + r.getResponseCode()));
+  }
+  function sendSms_(a, text) { twilio_(a, 'Messages', { To: a.to, From: a.from, Body: text.slice(0, 480) }); }
+  function sendCall_(a, text) {
+    var t = text.replace(/&/g, ' and ').replace(/[<>"']/g, ' ');
+    twilio_(a, 'Calls', { To: a.to, From: a.from, Twiml: '<Response><Pause length="1"/><Say>' + t + '</Say><Pause length="1"/><Say>Again. ' + t + '</Say></Response>' });
+  }
+  /** One failure never stops the others. A call is only made when something goes down. */
+  function tell_(down, back) {
+    var a = alerts_(), lines = [], names = function (l) { return l.map(function (x) { return x.name; }).join(', '); };
+    down.forEach(function (x) { lines.push('DOWN: ' + x.name + ' (' + x.why + ') ' + x.url); });
+    back.forEach(function (x) { lines.push('Back up: ' + x.name + ', was down ' + Math.max(1, Math.round((Date.now() - x.since) / 60000)) + ' min. ' + x.url); });
+    var subj = down.length ? 'DOWN: ' + names(down) : 'Back up: ' + names(back);
+    var go = function (what, fn) { try { fn(); } catch (e) { logError('Alert by ' + what + ' failed: ' + (e.message || e)); } };
+    if (a.email) go('email', function () { mail_(a.email, subj, lines.join('\n') + '\n\nChecked ' + fmt_(new Date()) + '\n' + appUrl_()); });
+    if (!twReady_(a)) return;
+    if (a.call && down.length) go('call', function () { sendCall_(a, 'Server alert. ' + names(down) + (down.length > 1 ? ' are' : ' is') + ' down.'); });
+    if (a.sms) go('text', function () { sendSms_(a, lines.join('\n')); });
+  }
+  function phone_(v, label) {
+    var raw = String(v || '').trim(), d = raw.replace(/\D/g, '');
+    if (!raw) return '';
+    if (raw[0] !== '+' && d.length === 10) d = '1' + d;
+    if (d.length < 11 || d.length > 15) throw new Error('Type ' + label + ' with the area code.');
+    return '+' + d;
+  }
+  function saveAlerts(a) {
+    var email = norm_(a.email), sid = String(a.sid || '').trim(), token = String(a.auth || '').trim();
+    if (email && !validEmail_(email)) throw new Error('Type a valid email address for the alerts.');
+    if (sid && !/^AC[a-f0-9]{32}$/i.test(sid)) throw new Error('Type the Account SID from Twilio. It starts with AC and has 34 characters.');
+    if (token && !/^[A-Za-z0-9]{20,80}$/.test(token)) throw new Error('That does not look like a Twilio Auth Token.');
+    props_().setProperty('ALERTS', JSON.stringify({ email: email, sid: sid, from: phone_(a.from, 'the Twilio number'), to: phone_(a.to, 'your cell number'), sms: a.sms !== false, call: a.call !== false }));
+    if (token) props_().setProperty('TWILIO_TOKEN', token);        // blank keeps the saved one
+    if (!sid) props_().deleteProperty('TWILIO_TOKEN');
+    return getSettings();
+  }
+  function testAlert(a) {
+    var s = alerts_(), how = String(a.how || '');
+    if (how === 'email') { if (!s.email) throw new Error('Type an email address first.'); mail_(s.email, 'Test: server alerts work', 'This is a test from ' + NAME + '. Nothing is down.'); return true; }
+    if (!twReady_(s)) throw new Error('Type all four Twilio details and save first.');
+    if (how === 'text') sendSms_(s, 'Test from ' + NAME + '. Nothing is down.');
+    else if (how === 'call') sendCall_(s, 'This is a test from your daily dashboard. Nothing is down.');
+    else throw new Error('Pick a test.');
+    return true;
   }
 
   // ---------- how much of Google's daily limits this uses ----------
@@ -1195,7 +1274,7 @@ var App = (function () {
     var errors = read_('Log').rows.slice(-30).reverse().map(function (r) { return { time: fmt_(r.Time), msg: String(r.Message || '') }; });
     return { slots: slots, companies: companies_(), inboxes: inboxes_(), rules: rules, secret: props_().getProperty('REPORT_SECRET') || '',
              url: appUrl_(), sync: { last: s.last || 0, seconds: s.seconds, errors: s.errors || [] }, errors: errors, version: VERSION, updates: UPDATES,
-             personal: personalEmail_(), tvs: tvCount_(), sites: sites_(), usage: usage_(),
+             personal: personalEmail_(), tvs: tvCount_(), sites: sites_(), usage: usage_(), alerts: alertInfo_(),
              oldScripts: inboxes_().filter(function (b) { return Number(props_().getProperty('rv:' + b.email) || 1) < REPORTER_VERSION; }).map(function (b) { return b.email; }) };
   }
 
@@ -1360,7 +1439,7 @@ var App = (function () {
   var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer, completeTask: completeTask, checkSites: checkSites };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
                 getSettings: getSettings, setPersonal: setPersonal, tvLink: tvLink, tvInfo: tvInfo, tvSignOut: tvSignOut, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
-                removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey, saveSites: saveSites };
+                removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey, saveSites: saveSites, saveAlerts: saveAlerts, testAlert: testAlert };
 
   function api(action, args) {
     args = args || {};
@@ -1373,7 +1452,7 @@ var App = (function () {
       return { ok: true, data: (isAdmin ? ADMIN : USER)[action](args, u) };
     } catch (e) {
       var m = String(e && e.message || e);
-      if (m.indexOf('AUTH:') !== 0 && !/^(Enter|Type|That|Too|Wrong|Pick|Only|You|A PIN|User|Bad|Keep|Two|Up to|The Muse|Nothing|Paymo did not accept|Wrong Muse|Send the|Screenshot is|That question|That task is no|Too late to undo|Paymo could not find|Paymo did not accept the change)/.test(m))
+      if (m.indexOf('AUTH:') !== 0 && !/^(Enter|Type|Twilio said|That|Too|Wrong|Pick|Only|You|A PIN|User|Bad|Keep|Two|Up to|The Muse|Nothing|Paymo did not accept|Wrong Muse|Send the|Screenshot is|That question|That task is no|Too late to undo|Paymo could not find|Paymo did not accept the change)/.test(m))
         logError(action + ': ' + m);
       return { ok: false, auth: m.indexOf('AUTH:') === 0, error: m.replace(/^AUTH: /, '') };
     }

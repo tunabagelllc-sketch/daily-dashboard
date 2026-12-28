@@ -91,6 +91,7 @@ const text = () => w.document.getElementById('app').textContent;
   ok(/Personal Gmail saved/.test(text()) && env.props.PERSONAL_EMAIL === 'other@gmail.com', 'personal Gmail can be changed');
   $('#pem').value = 'bestyaakovperl@gmail.com'; $('#f-pem').dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(80);
   ok($$('.siteedit').length === 6 && /Google limits/.test(text()) && /Emails left today/.test(text()), 'servers list and Google limits in settings');
+  ok($('#f-al') && $$('[data-test]').length === 3 && $('[data-test="call"]').disabled && !$('[data-test="email"]').disabled, 'Alerts card: calls and texts wait for Twilio');
   ok($('#repfor') && /Link a Gmail account/.test(text()), 'Link a Gmail account box at the top of settings');
   $('#repfor').value = 'Bonus'; $('#repfor').dispatchEvent(new w.Event('change')); await wait(80);
   ok(/var COMPANY = 'Bonus';/.test($('#repcode').value) && /var SECRET = '[a-f0-9]{40}';/.test($('#repcode').value) && $$('.steps2 li').length === 7, 'picking a company shows its filled-in code and all steps');

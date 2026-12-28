@@ -459,6 +459,7 @@ body.tvmode .wrap{max-width:none;padding:0}
 .svh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);white-space:nowrap}
 .svt{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:.3em 1.3em;background:var(--card);border:1px solid var(--line);border-radius:.75em;padding:.55em .9em;font-size:.95em;color:var(--mute)}
 .svt.bad{background:var(--orgbg);border-color:var(--orgln)}.svt b{color:var(--ink)}.svt span{display:inline-flex;align-items:center;gap:.45em;white-space:nowrap}.svt span.dn{color:var(--org);font-weight:700}.svt small{margin-left:auto;font-size:.95em;white-space:nowrap}
+.algrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:10px}@media(max-width:700px){.algrid{grid-template-columns:1fr}}
 .siteedit{display:grid;grid-template-columns:1fr 2fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
 @media(max-width:700px){.siteedit{grid-template-columns:1fr}}
 </style>
@@ -480,7 +481,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.9';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '3.0';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -763,6 +764,16 @@ function siteCard(s){
     <form id="f-site">${S.siteDraft.map((x, i) => `<div class="siteedit"><div><label for="sn-${i}">Name</label><input id="sn-${i}" data-sf="name" data-i="${i}" value="${esc(x.name)}"></div><div><label for="su-${i}">Address</label><input id="su-${i}" data-sf="url" data-i="${i}" value="${esc(x.url)}" inputmode="url" spellcheck="false" placeholder="https://…"></div>
       <div><label for="st-${i}">Must say</label><input id="st-${i}" data-sf="text" data-i="${i}" value="${esc(x.text)}"></div><button type="button" class="danger" data-siterm="${i}" aria-label="Remove ${esc(x.name || 'this site')}">✕</button></div>`).join('')}
     <div class="ctrls" style="margin-top:10px"><button type="button" id="b-siteadd">Add a site</button><button class="primary" id="b-sitesave">Save and check</button></div></form></div>`;
+}
+function alertCard(s){
+  const a = s.alerts, f = (id, l, v, x) => `<div><label for="${id}">${l}</label><input id="${id}" value="${esc(v)}" autocomplete="off" spellcheck="false" ${x || ''}></div>`;
+  return `<div class="card" id="alerts"><h2>Alerts</h2><p class="small mute" style="margin-top:0">When a site goes down: an email, a text and a phone call. When it comes back: an email and a text. A site has to fail several tries over about 20 seconds first.</p>
+    ${a.ready ? '<div class="msg ok">Twilio is filled in.</div>' : '<div class="msg info">Only email is on. Texts and calls start once all four Twilio details are saved.</div>'}
+    <form id="f-al"><div class="algrid">${f('al-email', 'Email alerts to', a.email, 'type="email"')}${f('al-to', 'Your cell number', a.to, 'inputmode="tel" placeholder="(732) 555-0100"')}
+      ${f('al-sid', 'Twilio Account SID', a.sid, 'placeholder="AC…"')}${f('al-token', 'Twilio Auth Token', '', `type="password" placeholder="${a.token ? 'Saved ' + esc(a.token) + '. Blank keeps it' : ''}"`)}
+      ${f('al-from', 'Twilio phone number', a.from, 'inputmode="tel"')}</div>
+      <label class="opt"><input type="checkbox" id="al-sms" ${a.sms ? 'checked' : ''}> Text me</label> <label class="opt"><input type="checkbox" id="al-call" ${a.call ? 'checked' : ''}> Call me</label>
+      <div class="ctrls" style="margin-top:10px"><button class="primary" id="b-alsave">Save alerts</button><button type="button" data-test="email">Test email</button><button type="button" data-test="text" ${a.ready ? '' : 'disabled'}>Test text</button><button type="button" data-test="call" ${a.ready ? '' : 'disabled'}>Test call</button></div></form></div>`;
 }
 function useCard(s){
   const u = s.usage, line = (k, v) => `<div class="lrow"><span>${k}</span><span><b>${v}</b></span></div>`, m = o => o ? `${o.min} min · ${plural(o.runs, 'run')}` : 'no data yet';
@@ -1223,7 +1234,7 @@ function settingsView(){
 
     ${s.rules.length ? `<div class="card"><h2>Assigned Paymo clients</h2><div class="list">${s.rules.map(r => `<div class="item"><div class="grow"><b>${esc(r.name)}</b> → ${esc(r.company)}<div class="small mute">${esc(r.accountName)} · ${esc(r.key.split(':')[0])} · ${esc(r.setBy)} · ${esc(r.setAt)}</div></div><button class="danger" data-rulerm="${esc(r.account)}|${esc(r.key)}">Remove</button></div>`).join('')}</div></div>` : ''}
 
-    ${siteCard(s)}${useCard(s)}
+    ${siteCard(s)}${alertCard(s)}${useCard(s)}
     <div class="card"><h2>Version</h2><p style="margin-top:0">This page is version <b>${esc(PAGE_VERSION)}</b>.${s.version !== PAGE_VERSION ? ` The newest is <b>${esc(s.version)}</b>: <a href="#" data-reload="1">reload</a>.` : ''}</p>
       <ul class="vlist">${s.updates.map(u => `<li><b>${esc(u[0])}</b> <span class="mute small">${esc(u[1])}</span><div>${esc(u[2])}</div></li>`).join('')}</ul></div>
     <div class="card"><h2>Recent log</h2>${s.errors.length ? `<div class="tblbox" style="border:0"><table><tbody>${s.errors.map(e => `<tr><td style="white-space:nowrap">${esc(e.time)}</td><td>${esc(e.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mute">Nothing yet.</p>'}</div>`;
@@ -1236,6 +1247,8 @@ function bindSettings(){
   const sn = $('#b-syncnow'); if (sn) sn.onclick = () => run(sn, async () => { const r = await call('syncNow'); done(r, r.message === 'Done' ? 'Synced with Paymo.' : r.message); });
   const keep = () => $$('[data-cf]').forEach(inp => { S.coDraft[Number(inp.dataset.i)][inp.dataset.cf] = inp.value; });
   $('#b-coadd').onclick = () => { keep(); S.coDraft.push({ name: '', subtitle: '', muse: '', was: '' }); render(); const l = $$('[data-cf="name"]').pop(); if (l) l.focus(); };
+  $('#f-al').onsubmit = e => { e.preventDefault(); run($('#b-alsave'), async () => { const v = k => $('#al-' + k).value; done(await call('saveAlerts', { email: v('email'), to: v('to'), sid: v('sid'), auth: v('token'), from: v('from'), sms: $('#al-sms').checked, call: $('#al-call').checked }), 'Alerts saved.'); }); };
+  $$('[data-test]').forEach(b => b.onclick = () => run(b, async () => { const h = b.dataset.test; await call('testAlert', { how: h }); note(h === 'email' ? 'Test email sent.' : h === 'text' ? 'Twilio took the test text. If it does not arrive, the number may still need registering with Twilio.' : 'Calling you now.', 'ok'); }));
   const keepS = () => $$('[data-sf]').forEach(inp => { S.siteDraft[Number(inp.dataset.i)][inp.dataset.sf] = inp.value; });
   $('#b-siteadd').onclick = () => { keepS(); S.siteDraft.push({ name: '', url: '', text: '' }); render(); };
   $$('[data-siterm]').forEach(b => b.onclick = () => { keepS(); S.siteDraft.splice(Number(b.dataset.siterm), 1); render(); });

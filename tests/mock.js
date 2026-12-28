@@ -94,6 +94,7 @@ function makeEnv(opts) {
       if (out && out.__status) return resp(out.__status, 'bad request');
       return resp(200, JSON.stringify(out));
     }
+    if (url.indexOf('api.twilio.com') >= 0) { (opts.tw = opts.tw || []).push({ url, o }); return opts.twFail ? resp(401, '{"message":"Authenticate"}') : resp(201, '{}'); }
     if (opts.sites) { const r = opts.sites(url); if (r === null) throw new Error('Address unavailable'); if (r) return resp(r[0], r[1]); }
     return resp(404, '');
   }

@@ -23,9 +23,13 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 
 ## 2.9: Servers
 
-- Shows whether each site is up and when it was last checked. Edit the list in **Settings → Servers**. It sends no emails.
+- Shows whether each site is up and when it was last checked. Edit the list in **Settings → Servers**. 
 - It has no timer of its own. An open dashboard asks for a check every 10 minutes, and the 15-minute Paymo timer covers the rest, so it uses almost none of Google's daily timer limit.
 - **Settings → Google limits** shows this dashboard's own timer minutes and the emails left today.
+
+## 3.0: Alerts
+
+- **Settings → Alerts**: email, text and phone call when a site goes down; email and text when it comes back. Texts and calls go through Twilio and stay off until its four details are saved. The Auth Token is kept in Script Properties, never in this repo.
 
 ## Office TV on a Raspberry Pi
 

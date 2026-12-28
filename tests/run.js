@@ -303,7 +303,7 @@ console.log('servers');
   const since = by(r, 'Family photos').since;
   age(11 * 60000); photos = [200, 'Cloudflare login']; hits = 0;
   r = api('checkSites', { token: T }).data;
-  ok(by(r, 'Family photos').up === false && /missing/.test(by(r, 'Family photos').why) && hits === 7, 'wrong page counts as down, after a second try');
+  ok(by(r, 'Family photos').up === false && /missing/.test(by(r, 'Family photos').why) && hits === 8, 'wrong page counts as down, after three tries');
   ok(by(r, 'CheckBridge').since < by(r, 'Family photos').since + 1 && by(r, 'CheckBridge').up, 'others stay up');
   photos = [530, 'x']; r = api('checkSites', { token: T, now: true }).data;
   ok(by(r, 'Family photos').why === 'Error 530', 'Check now ignores the 10 minutes and shows the error');
@@ -321,5 +321,36 @@ console.log('servers');
   ok(api('saveSites', { token: T, list: [{ name: 'One', url: 'https://one.com/' }] }).data.sites.list[0].url === 'https://one.com', 'list saved');
   ok(api('saveSites', { token: T, list: [] }).data.sites.list.length === 0, 'an empty list stays empty');
   ok(!api('checkSites', {}).ok, 'checking needs a login');
+}
+console.log('alerts');
+{
+  let bad = {}; env.opts.tw = [];
+  env.opts.sites = u => { const k = Object.keys(bad).find(x => u.includes(x)); return k ? bad[k] : [200, 'Ten Four Family Photos']; };
+  delete env.props.SITES; delete env.props.SITE_STATE;
+  const chk = () => api('checkSites', { token: T, now: true }), m = () => env.mails[env.mails.length - 1], tw = env.opts.tw;
+  bad = { vercel: [500, ''] }; let n = env.mails.length; chk();
+  ok(env.mails.length === n, 'a site already down at the first check sends nothing');
+  bad.ptt = [530, '']; chk();
+  ok(env.mails.length === n + 1 && m().subject === 'DOWN: Radio server' && m().to === 'tunabagelllc@gmail.com' && tw.length === 0, 'email only, before Twilio is filled in');
+  chk(); ok(env.mails.length === n + 1, 'no repeat while it stays down');
+  delete bad.ptt; chk(); ok(/^Back up: Radio server/.test(m().subject), 'email when it is back');
+  const good = { token: T, email: 'me@x.com', sid: 'AC' + 'a'.repeat(32), from: '(732) 555-0100', to: '848-555-0199' };
+  ok(!api('testAlert', { token: T, how: 'call' }).ok && !api('saveAlerts', Object.assign({}, good, { sid: 'nope' })).ok && !api('saveAlerts', Object.assign({}, good, { to: '555' })).ok, 'bad details refused');
+  // the login token and the Twilio token share a name in the call, so the page sends the Twilio one as "auth"
+  r = api('saveAlerts', Object.assign({ auth: 'b'.repeat(32) }, good));
+  ok(r.ok && r.data.alerts.ready && r.data.alerts.to === '+18485550199' && !JSON.stringify(r.data).includes('b'.repeat(32)), 'saved; the Auth Token never comes back');
+  bad.ptt = [530, '']; chk();
+  const calls = tw.filter(x => /Calls/.test(x.url)), sms = tw.filter(x => /Messages/.test(x.url));
+  ok(calls.length === 1 && sms.length === 1 && /Radio server is down/.test(calls[0].o.payload.Twiml) && calls[0].o.payload.To === '+18485550199' && m().to === 'me@x.com', 'down: one call, one text, one email');
+  delete bad.ptt; chk();
+  ok(tw.filter(x => /Calls/.test(x.url)).length === 1 && tw.filter(x => /Messages/.test(x.url)).length === 2, 'back up: a text, no call');
+  let k = 0; const old = env.opts.sites; env.opts.sites = u => /ptt/.test(u) && ++k <= 2 ? [530, ''] : old(u); n = env.mails.length; chk();
+  ok(k === 3 && env.mails.length === n, 'a hiccup that clears in 20 seconds sends nothing');
+  env.opts.sites = () => null; n = env.mails.length; chk();
+  ok(env.mails.length === n, 'nothing sent when Google cannot reach any site');
+  env.opts.sites = old; env.opts.twFail = true; bad.ptt = [530, '']; n = env.mails.length; chk();
+  ok(env.mails.length === n + 1, 'a Twilio failure does not stop the email');
+  ok(/Twilio said: Authenticate/.test(api('testAlert', { token: T, how: 'text' }).error), 'the test button shows what Twilio said');
+  ok(!api('saveAlerts', { email: 'x@y.com' }).ok, 'needs a login');
 }
 console.log('\n' + pass + ' passed');
