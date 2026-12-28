@@ -362,6 +362,24 @@ console.log('alerts');
     const a = X.sundown(f), b = X.sundown(sa) + 15 * 60000, q = ms => X.quietAt(Q, ms);
     ok(q(a - 1000) === '' && q(a + 1000) === 'shabbos' && q(b - 12 * 3600000) === 'shabbos' && q(b - 1000) === 'shabbos' && q(b + 1000) === '', 'Shabbos ' + f + ' starts and ends on time');
   }
+  // Yom Tov: our dates against the Hebrew calendar built into Node, 2026 to 2060
+  {
+    const H = new Intl.DateTimeFormat('en-u-ca-hebrew', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+    const want = new Set(['1 Tishri', '2 Tishri', '10 Tishri', '15 Tishri', '16 Tishri', '22 Tishri', '23 Tishri', '15 Nisan', '16 Nisan', '21 Nisan', '22 Nisan', '6 Sivan', '7 Sivan']);
+    let wrong = 0, n = 0;
+    for (let d = Date.UTC(2026, 0, 1); d < Date.UTC(2061, 0, 1); d += 86400000) {
+      const o = {}; H.formatToParts(new Date(d)).forEach(p => o[p.type] = p.value);
+      const w = want.has(o.day + ' ' + o.month), g = !!X.yomTov(new Date(d).toISOString().slice(0, 10)); if (w) n++; if (w !== g) wrong++;
+    }
+    ok(wrong === 0 && n === 35 * 13, 'every Yom Tov from 2026 to 2060 matches (' + n + ' days)');
+    const Y = Object.assign({ yomtov: true }, Q), q = ms => X.quietAt(Y, ms), noon = d => Date.parse(d + 'T16:00:00Z'), after = d => X.sundown(d) + 15 * 60000;
+    ok(X.yomTov('2027-04-22') === 'Pesach' && X.yomTov('2027-10-02') === 'Rosh Hashana' && X.yomTov('2027-06-11') === 'Shavuos', 'known 2027 dates');
+    ok(q(X.sundown('2027-04-21') - 1000) === '' && q(X.sundown('2027-04-21') + 1000) === 'shabbos' && q(after('2027-04-22') + 1000) === 'shabbos' && q(after('2027-04-23') + 60000) === 'shabbos', 'Pesach 2027: starts Wednesday at sundown, both days, and on into Shabbos');
+    ok(q(after('2027-04-24') - 1000) === 'shabbos' && q(after('2027-04-24') + 1000) === '' && q(noon('2027-04-26')) === '', 'ends Saturday night; Chol Hamoed gets alerts');
+    ok(X.quietAt(Object.assign({}, Y, { yomtov: false }), noon('2027-04-22')) === '', 'can be turned off');
+    clock = Date.parse('2027-04-20T17:00:00Z'); const h = X.nextHoly(Y, X.yomTov);
+    ok(h.name === 'Pesach' && /21/.test(h.from) && /24/.test(h.to), 'next Yom Tov shown through Shabbos: ' + h.from + ' to ' + h.to);
+  }
   env.opts.twFail = false; bad = { vercel: [500, ''] }; chk();
   n = env.mails.length; let t = tw.length;
   const same = () => env.mails.length === n && tw.length === t;

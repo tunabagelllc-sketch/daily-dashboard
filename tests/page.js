@@ -92,7 +92,7 @@ const text = () => w.document.getElementById('app').textContent;
   $('#pem').value = 'bestyaakovperl@gmail.com'; $('#f-pem').dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(80);
   ok($$('.siteedit').length === 6 && /Google limits/.test(text()) && /Emails left today/.test(text()), 'servers list and Google limits in settings');
   ok($('#f-al') && $$('[data-test]').length === 3 && $('[data-test="call"]').disabled && !$('[data-test="email"]').disabled, 'Alerts card: calls and texts wait for Twilio');
-  ok($('#al-qfrom').value === '00:00' && $('#al-qto').value === '06:00' && $('#al-night').checked && $('#al-shab').checked && $('#al-after').value === '15', 'quiet times start as midnight to 6 and Shabbos');
+  ok($('#al-qfrom').value === '00:00' && $('#al-qto').value === '06:00' && $('#al-night').checked && $('#al-shab').checked && $('#al-yt').checked && /Next Yom Tov, /.test(text()) && $('#al-after').value === '15', 'quiet times start as midnight to 6 and Shabbos');
   $('#al-after').value = '20'; $('#f-al').dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(80);
   ok(JSON.parse(env.props.ALERTS).quiet.after === 20 && $('#al-after').value === '20', 'and can be saved from the page');
   ok($('#repfor') && /Link a Gmail account/.test(text()), 'Link a Gmail account box at the top of settings');

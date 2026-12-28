@@ -30,7 +30,7 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 ## 3.0: Alerts
 
 - **Settings → Alerts**: email, text and phone call when a site goes down; email and text when it comes back. Texts and calls go through Twilio and stay off until its four details are saved. The Auth Token is kept in Script Properties, never in this repo.
-- **Quiet times (3.1):** nothing is sent every night from midnight to 6:00 AM, or from Friday sundown until 15 minutes after sundown on Saturday (sundown is calculated for the weather location). A site still down when quiet time ends is alerted then; one that recovered during it is not. Yom Tov is not included.
+- **Quiet times (3.1):** nothing is sent every night from midnight to 6:00 AM, or from Friday sundown until 15 minutes after sundown on Saturday (sundown is calculated for the weather location). A site still down when quiet time ends is alerted then; one that recovered during it is not. **Yom Tov (3.2)** works the same way, two days as outside Israel, worked out from the Hebrew calendar.
 
 ## Office TV on a Raspberry Pi
 

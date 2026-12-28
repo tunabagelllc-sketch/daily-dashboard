@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '3.1';
+  var VERSION = '3.2';
   var UPDATES = [
+    ['3.2', 'Dec 28, 2026', 'Alert quiet times now cover Yom Tov too, from sundown the evening before until 15 minutes after sundown when it ends. Settings, Alerts shows the next one.'],
     ['3.1', 'Dec 28, 2026', 'Alert quiet times: no email, text or call from midnight to 6 AM, or from Friday sundown until 15 minutes after sundown on Saturday. If a site is still down when quiet time ends, you get the alert then. Change the times under Settings, Alerts.'],
     ['3.0', 'Dec 27, 2026', 'Alerts: when a site goes down you get an email, and once Twilio is filled in under Settings, a text and a phone call. You also get an email and a text when it comes back.'],
     ['2.9', 'Dec 27, 2026', 'Servers: shows whether each of your sites is up and when it was last checked, about every 10 minutes. Edit the list in Settings, which also shows how much of Google\'s daily limits this dashboard uses.'],
@@ -704,12 +705,12 @@ var App = (function () {
     return { email: a.email === undefined ? (adminEmails_()[0] || '') : a.email, sid: a.sid || '', from: a.from || '', to: a.to || '',
              sms: a.sms !== false, call: a.call !== false, quiet: quietSet_(a.quiet), token: props_().getProperty('TWILIO_TOKEN') || '' };
   }
-  // Quiet time: nothing at all is sent. Each night, and from Friday sundown until some minutes after sundown on Saturday.
+  // Quiet time: nothing at all is sent. Each night, and on Shabbos and Yom Tov, from sundown the evening before until some minutes after sundown.
   function alertClock_() { return typeof TEST_CLOCK === 'function' ? TEST_CLOCK() : Date.now(); }      // the tests set their own time
   function quietSet_(q) {
     q = q || {};
     var t = function (v, d) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : d; };
-    return { night: q.night !== false, from: t(q.from, '00:00'), to: t(q.to, '06:00'), shabbos: q.shabbos !== false, after: q.after === undefined ? 15 : n_(q.after) };
+    return { night: q.night !== false, from: t(q.from, '00:00'), to: t(q.to, '06:00'), shabbos: q.shabbos !== false, yomtov: q.yomtov !== false, after: q.after === undefined ? 15 : n_(q.after) };
   }
   /** Sundown on a yyyy-MM-dd date at the weather location, in ms. NOAA's formula, good to about a minute, so it needs no web service. */
   function sundown_(ymd) {
@@ -728,24 +729,47 @@ var App = (function () {
   }
   function ymdAdd_(ymd, n) { var p = ymd.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
   function weekday_(ymd) { return new Date(ymd + 'T00:00:00Z').getUTCDay(); }
-  /** Why nothing may be sent at this moment: 'shabbos', 'night' or ''. */
+  /** Rosh Hashana of a Hebrew year, in days since 1970-01-01 (the standard molad and postponement rules). */
+  function roshHashana_(y) {
+    var el = function (y) { var m = Math.floor((235 * y - 234) / 19), d = 29 * m + Math.floor((12084 + 13753 * m) / 25920); return (3 * (d + 1)) % 7 < 3 ? d + 1 : d; };
+    var a = el(y - 1), b = el(y), c = el(y + 1);
+    return b + (c - b === 356 ? 2 : b - a === 382 ? 1 : 0) - 1373427 - 719163;
+  }
+  /** Name of the Yom Tov on a yyyy-MM-dd date (two days, as kept outside Israel), or ''. Chol Hamoed is not one. */
+  function yomTov_(ymd) {
+    var n = Date.parse(ymd + 'T00:00:00Z') / 86400000, y = Number(ymd.slice(0, 4)) + 3761;
+    var f = { 0: 'Rosh Hashana', 1: 'Rosh Hashana', 9: 'Yom Kippur', 14: 'Sukkos', 15: 'Sukkos', 21: 'Shemini Atzeres', 22: 'Simchas Torah' }[n - roshHashana_(y)];
+    var s = { 0: 'Pesach', 1: 'Pesach', 6: 'Pesach', 7: 'Pesach', 50: 'Shavuos', 51: 'Shavuos' }[n - roshHashana_(y) + 163];   // Pesach is always 163 days before the next Rosh Hashana
+    return f || s || '';
+  }
+  function holy_(q, ymd) { return (q.shabbos && weekday_(ymd) === 6) || (q.yomtov && !!yomTov_(ymd)); }
+  /** Why nothing may be sent at this moment: 'shabbos' (or Yom Tov), 'night' or ''. */
   function quietAt_(q, ms) {
-    var ymd = dayOf_(ms), wd = weekday_(ymd);
-    if (q.shabbos && ((wd === 5 && ms >= sundown_(ymd)) || (wd === 6 && ms < sundown_(ymd) + q.after * 60000))) return 'shabbos';
+    var ymd = dayOf_(ms), today = holy_(q, ymd), tomorrow = holy_(q, ymdAdd_(ymd, 1));
+    if (today || tomorrow) {
+      var down = sundown_(ymd);
+      if (ms < down ? today : tomorrow || ms < down + q.after * 60000) return 'shabbos';
+    }
     if (!q.night || q.from === q.to) return '';
     var t = Utilities.formatDate(new Date(ms), TZ, 'HH') + ':' + ('0' + new Date(ms).getUTCMinutes()).slice(-2);
     return (q.from < q.to ? t >= q.from && t < q.to : t >= q.from || t < q.to) ? 'night' : '';
   }
   function quietNow_() { return quietAt_(alerts_().quiet, alertClock_()); }
-  function nextShabbos_(q) {
-    var now = alertClock_(), d = dayOf_(now), wd = weekday_(d), fri = ymdAdd_(d, wd === 6 ? (now < sundown_(d) + q.after * 60000 ? -1 : 6) : 5 - wd);
-    return { from: fmt_(new Date(sundown_(fri))), to: fmt_(new Date(sundown_(ymdAdd_(fri, 1)) + q.after * 60000)) };
+  /** The next (or current) Shabbos or Yom Tov, from start to end. Days that touch, like Yom Tov going into Shabbos, count as one stretch. */
+  function nextHoly_(q, is) {
+    var now = alertClock_(), d = dayOf_(now), i, end = function (x) { return sundown_(x) + q.after * 60000; };
+    if (!is(d) || now >= end(d)) { for (i = 0, d = ymdAdd_(d, 1); !is(d); d = ymdAdd_(d, 1)) if (++i > 250) return null; }
+    var a = d, b = d;
+    while (holy_(q, ymdAdd_(a, -1))) a = ymdAdd_(a, -1);
+    while (holy_(q, ymdAdd_(b, 1))) b = ymdAdd_(b, 1);
+    return { name: yomTov_(d), from: fmt_(new Date(sundown_(ymdAdd_(a, -1)))), to: fmt_(new Date(end(b))) };
   }
   function twReady_(a) { return !!(a.sid && a.token && a.from && a.to); }
   function alertInfo_() {
     var a = alerts_();
     return { email: a.email, sid: a.sid, from: a.from, to: a.to, sms: a.sms, call: a.call, token: mask_(a.token), ready: twReady_(a),
-             quiet: a.quiet, quietNow: quietNow_(), shabbos: nextShabbos_(a.quiet) };
+             quiet: a.quiet, quietNow: quietNow_(), shabbos: a.quiet.shabbos ? nextHoly_(a.quiet, function (d) { return weekday_(d) === 6; }) : null,
+             yomtov: a.quiet.yomtov ? nextHoly_(a.quiet, yomTov_) : null };
   }
   function twilio_(a, what, body) {
     var r = UrlFetchApp.fetch('https://api.twilio.com/2010-04-01/Accounts/' + a.sid + '/' + what + '.json', {
@@ -1515,6 +1539,6 @@ var App = (function () {
 
   return {
     doGet: doGet, doPost: doPost, api: api, setup: setup, logError: logError, syncAll: timerRun,
-    _test: { bucket: bucket_, words: words_, sundown: sundown_, quietAt: quietAt_ }
+    _test: { bucket: bucket_, words: words_, sundown: sundown_, quietAt: quietAt_, yomTov: yomTov_, nextHoly: nextHoly_ }
   };
 })();
