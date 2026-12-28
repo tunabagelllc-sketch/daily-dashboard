@@ -452,6 +452,15 @@ body.tvmode .wrap{max-width:none;padding:0}
 .pper .lrow{border-top:1px solid var(--pln);padding-top:10px}
 .links{text-align:center;font-size:13px;color:var(--mute)}.links a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}}
+/* servers */
+.svl{display:flex;flex-direction:column}.sv{display:flex;align-items:center;gap:9px;font-size:14px;padding:5px 0;color:var(--ink);text-decoration:none;min-width:0}
+.sv b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sv span{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}.sv.dn span{color:var(--org);font-weight:600}
+.dot.idle{background:#5B6675}a.sv:hover b{text-decoration:underline}
+.svh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);white-space:nowrap}
+.svt{flex:none;display:flex;align-items:center;flex-wrap:wrap;gap:.3em 1.3em;background:var(--card);border:1px solid var(--line);border-radius:.75em;padding:.55em .9em;font-size:.95em;color:var(--mute)}
+.svt.bad{background:var(--orgbg);border-color:var(--orgln)}.svt b{color:var(--ink)}.svt span{display:inline-flex;align-items:center;gap:.45em;white-space:nowrap}.svt span.dn{color:var(--org);font-weight:700}.svt small{margin-left:auto;font-size:.95em;white-space:nowrap}
+.siteedit{display:grid;grid-template-columns:1fr 2fr 1fr auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+@media(max-width:700px){.siteedit{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -471,7 +480,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '2.8';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '2.9';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -635,10 +644,11 @@ async function load(view){
   try {
     if (view === 'home') { S.data.dash = await call('dashboard'); S.me.version = S.data.dash.version;
       try { if (isTV() && S.data.dash.version !== PAGE_VERSION && !sessionStorage.getItem('dd_rl' + S.data.dash.version)) { sessionStorage.setItem('dd_rl' + S.data.dash.version, '1'); window.top.location.reload(); } } catch(e){} }
-    if (view === 'settings') { S.data.settings = await call('getSettings'); S.coDraft = null; if (S.repFor && !S.repCode) S.repCode = await call('reporterCode', { company: S.repFor }); }
+    if (view === 'settings') { S.data.settings = await call('getSettings'); S.coDraft = null; S.siteDraft = null; if (S.repFor && !S.repCode) S.repCode = await call('reporterCode', { company: S.repFor }); }
     if (view === 'users') S.data.users = await call('listUsers');
     if (view === 'activity') S.data.log = await call('listLoginLog');
     if (S.view === view) render();
+    if (view === 'home') svDue();
   } catch(e){ if (S.me) note(e.message, 'err'); }
 }
 
@@ -726,6 +736,40 @@ function wxPhone(w){
   return `<div class="wxp" aria-label="Weather in ${esc(w.place)}">${wxIcon(w.icon, 30)}<b>${w.temp}°</b><span>${esc(w.text)} · H ${w.high}° L ${w.low}°${w.pop >= 30 ? ' · ' + w.pop + '% rain' : ''}</span>
     <span class="wxh">${w.hours.slice(0, 3).map(h => `${esc(h.t)} ${h.temp}°`).join(' · ')}</span></div>`;
 }
+// ---- Servers: is each site up, and when was it last checked ----
+let svBusy = false;
+function svWhy(x){ return x.up === null ? 'Not checked yet' : x.up ? 'Up' : (x.why || 'Down') + ' · since ' + tclock(x.since); }
+function svDot(x){ return `<i class="dot${x.up === null ? ' idle' : x.up ? '' : ' bad'}" aria-hidden="true"></i>`; }
+function svHead(v){ const n = v.list.filter(x => x.up === false).length; return n ? `<b class="o">${n} down</b>` : v.last ? 'All up' : ''; }
+function svCard(d){
+  const v = d.sites; if (!v || !v.list.length) return '';
+  return `<section class="psec" aria-labelledby="svh"><div class="sh"><h2 id="svh">Servers</h2><span class="svh">Checked ${esc(tclock(v.last))}<button class="ib" id="b-sv" aria-label="Check the servers now" title="Check now">${ICON_REFRESH}</button></span></div>
+    <div class="svl">${v.list.map(x => `<a class="sv${x.up === false ? ' dn' : ''}" href="${esc(x.url)}" target="_blank" rel="noopener">${svDot(x)}<b>${esc(x.name)}</b><span>${esc(svWhy(x))}</span></a>`).join('')}</div></section>`;
+}
+function svTV(d){
+  const v = d.sites; if (!v || !v.list.length) return '';
+  return `<div class="svt${v.list.some(x => x.up === false) ? ' bad' : ''}"><b>Servers</b>${v.list.map(x => `<span class="${x.up === false ? 'dn' : ''}">${svDot(x)}${esc(x.name)}${x.up === false ? ' · ' + esc(x.why || 'Down') : ''}</span>`).join('')}<small>Checked ${esc(tclock(v.last))}</small></div>`;
+}
+/** Ask for a check when the last one is 10 minutes old. Runs after the page is drawn, so it never slows it down. */
+async function svDue(){
+  const d = S.data.dash, v = d && d.sites;
+  if (svBusy || !v || !v.list.length || d.now - v.last < v.every) return;
+  svBusy = true;
+  try { const r = await call('checkSites'); if (S.data.dash) { S.data.dash.sites = r; if (S.view === 'home' && !S.busy && !document.activeElement.matches('input,select,textarea')) render(); } } catch(e) {} finally { svBusy = false; }
+}
+function siteCard(s){
+  if (!S.siteDraft) S.siteDraft = s.sites.list.map(x => ({ name: x.name, url: x.url, text: x.text }));
+  return `<div class="card"><h2>Servers</h2><p class="small mute" style="margin-top:0">Checked about every 10 minutes while a dashboard is open, and every 15 minutes when none is. A site that doesn't answer at all is tried again once an hour. "Must say" is optional: words the page has to contain to count as up.</p>
+    <form id="f-site">${S.siteDraft.map((x, i) => `<div class="siteedit"><div><label for="sn-${i}">Name</label><input id="sn-${i}" data-sf="name" data-i="${i}" value="${esc(x.name)}"></div><div><label for="su-${i}">Address</label><input id="su-${i}" data-sf="url" data-i="${i}" value="${esc(x.url)}" inputmode="url" spellcheck="false" placeholder="https://…"></div>
+      <div><label for="st-${i}">Must say</label><input id="st-${i}" data-sf="text" data-i="${i}" value="${esc(x.text)}"></div><button type="button" class="danger" data-siterm="${i}" aria-label="Remove ${esc(x.name || 'this site')}">✕</button></div>`).join('')}
+    <div class="ctrls" style="margin-top:10px"><button type="button" id="b-siteadd">Add a site</button><button class="primary" id="b-sitesave">Save and check</button></div></form></div>`;
+}
+function useCard(s){
+  const u = s.usage, line = (k, v) => `<div class="lrow"><span>${k}</span><span><b>${v}</b></span></div>`, m = o => o ? `${o.min} min · ${plural(o.runs, 'run')}` : 'no data yet';
+  return `<div class="card"><h2>Google limits</h2><p class="small mute" style="margin-top:0">A free Gmail account gets 90 minutes of timer time a day, shared by all its scripts. Google Workspace gets 6 hours. Google has no usage meter, so these are this dashboard's own numbers.</p>
+    ${line('Timer time today, this dashboard', m(u.today))}${line('Timer time yesterday, this dashboard', m(u.yesterday))}${line('Emails left today, all scripts on this account', u.mailLeft == null ? 'unknown' : u.mailLeft)}
+    <p class="small mute" style="margin-bottom:0">Every run of every script: <a href="https://script.google.com/home/executions" target="_blank" rel="noopener">My executions</a>. Runs that say "used too much computer time" mean the limit was reached.</p></div>`;
+}
 // ---- TV: one full screen, nothing to click ----
 function tvView(d){
   const t = d.totals, p = d.personal, now = Date.now();
@@ -765,6 +809,7 @@ function tvView(d){
         ${t.unassigned ? `<div class="warnl">${t.unassigned} ${t.unassigned === 1 ? 'task needs' : 'tasks need'} a company · assign on your phone</div>` : ''}
         <div class="cols">${col('overdue', 'Overdue', 'red')}${col('today', 'Today', 'bl')}${col('tomorrow', 'Tomorrow', '')}</div>
         <div class="costrip">${d.companies.map(co).join('')}</div>
+        ${svTV(d)}
       </main>
       <aside class="tva">
         <section class="mpan" id="muse" aria-live="polite" hidden></section>
@@ -944,7 +989,7 @@ function phoneView(d){
     <header class="phh"><div class="r1"><h1>${esc(dayLabel(d.today).replace(/^(\w+), /, '$1, '))}</h1><span class="up"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>Updated ${esc(tclock(Math.max(d.sync.last, d.sync.gmail)))}</span></div>
       ${wxPhone(d.weather)}
       <div class="rb"><button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span>Gmail</span></button><button id="b-ra" class="primary" aria-label="Refresh all">${ICON_REFRESH}<span>All</span></button></div></header>
-    ${noteHtml()}${setupMsg}${errs}${old}
+    ${noteHtml()}${setupMsg}${errs}${old}${d.sites && d.sites.list.some(x => x.up === false) ? `<div class="msg warn">Down: ${esc(d.sites.list.filter(x => x.up === false).map(x => x.name).join(', '))}</div>` : ''}
     <section class="mpan" id="muse" data-ix="1" hidden></section>
     <div class="lbl">WORK</div>
     <div class="g3">${stat(t.overdue, 'Overdue', t.overdue ? 'red' : '')}${stat(t.today, 'Due today')}${stat(t.tomorrow, 'Tomorrow')}</div>
@@ -957,6 +1002,7 @@ function phoneView(d){
       <div class="seg sm" role="group" aria-label="Which days">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Week']].map(x => `<button data-day="${x[0]}" aria-pressed="${day === x[0]}" class="${day === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>
       <div class="plist2">${sched}</div></section>
     <div class="pcos">${cos.map(coTile).join('')}</div>
+    ${svCard(d)}
     ${loose}
     <section class="pper" aria-labelledby="pe"><div class="sh"><h2 id="pe">${ICON_HOME}Personal</h2><span>Not in work totals</span></div>
       <div class="g3">${stat(p.today, 'Tasks today')}${stat(p.overdue, 'Overdue', p.overdue ? 'o' : '')}${stat(pb ? pb.unread : '–', 'Unread', 'g')}</div>
@@ -997,7 +1043,7 @@ function deskView(d){
   const filt = f === 'All' ? 'Showing all companies · click a company tile at the bottom to filter' : `Showing only <b>${esc(f)}</b> · <a href="#" data-cof="All">Show all</a>`;
   return `<div class="dk">
     <header class="dkh"><div><div class="tl"><span class="clk" id="clk">${esc(tclock(Date.now()))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
-      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} · <a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div></div>
+      <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} ${d.sites && d.sites.list.length && svHead(d.sites) ? '· Servers: ' + svHead(d.sites) + ' ' : ''}· <a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div></div>
       <div class="ctrls"><button id="b-rp">${ICON_REFRESH}Refresh Paymo</button><button id="b-rg">${ICON_REFRESH}Refresh Gmail</button><button id="b-ra" class="primary">${ICON_REFRESH}Refresh all</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}</div></header>
     ${noteHtml()}${setupMsg}${errs}${old}
     <div class="stats">
@@ -1015,6 +1061,7 @@ function deskView(d){
         <section class="psec" aria-labelledby="sc"><div class="sh"><h2 id="sc">Schedule</h2>
           <div class="seg sm" role="group" aria-label="Which days">${[['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Week']].map(x => `<button data-day="${x[0]}" aria-pressed="${day === x[0]}" class="${day === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div></div>
           <div class="plist2">${sched}</div></section>
+        ${svCard(d)}
         <section class="pper" aria-labelledby="pe"><div class="sh"><h2 id="pe">${ICON_HOME}Personal</h2><span>Not in work totals</span></div>
           <div class="g3"><div class="pst1"><b>${p.today}</b><span>Tasks today</span></div><div class="pst1 ${p.overdue ? 'o' : ''}"><b>${p.overdue}</b><span>Overdue</span></div><div class="pst1 g"><b>${pb ? pb.unread : '–'}</b><span>Unread</span></div></div>
           ${p.tasks.length ? p.tasks.map(pRow).join('') : `<div class="none">${pb ? 'No personal tasks due.' : 'Your personal Gmail (' + esc(p.email) + ') isn’t linked yet.'}</div>`}
@@ -1047,6 +1094,7 @@ function bindHome(){
     flash = { text: `Asked ${list.join(', ')} for fresh counts. They show up within about a minute.`, kind: 'ok' };
     S.data.dash = await call('dashboard'); render(); later();
   }));
+  const sv = $('#b-sv'); if (sv) sv.onclick = () => run(sv, async () => { S.data.dash.sites = await call('checkSites', { now: true }); flash = { text: 'Servers checked.', kind: 'ok' }; render(); });
   $$('[data-gmail]').forEach(b => b.onclick = () => { S.repFor = b.dataset.gmail || 'Personal'; S.repCode = ''; go('settings'); });
   const gmailText = n => n ? `Asked ${plural(n, 'Gmail account')} for fresh counts, calendars and Google Tasks. They update within about a minute.` : 'No Gmail account is linked yet.';
   const rp = $('#b-rp'); if (rp) rp.onclick = () => run(rp, async () => { S.data.dash = await call('refreshPaymo'); flash = { text: 'Paymo tasks updated.', kind: 'ok' }; render(); });
@@ -1175,6 +1223,7 @@ function settingsView(){
 
     ${s.rules.length ? `<div class="card"><h2>Assigned Paymo clients</h2><div class="list">${s.rules.map(r => `<div class="item"><div class="grow"><b>${esc(r.name)}</b> → ${esc(r.company)}<div class="small mute">${esc(r.accountName)} · ${esc(r.key.split(':')[0])} · ${esc(r.setBy)} · ${esc(r.setAt)}</div></div><button class="danger" data-rulerm="${esc(r.account)}|${esc(r.key)}">Remove</button></div>`).join('')}</div></div>` : ''}
 
+    ${siteCard(s)}${useCard(s)}
     <div class="card"><h2>Version</h2><p style="margin-top:0">This page is version <b>${esc(PAGE_VERSION)}</b>.${s.version !== PAGE_VERSION ? ` The newest is <b>${esc(s.version)}</b>: <a href="#" data-reload="1">reload</a>.` : ''}</p>
       <ul class="vlist">${s.updates.map(u => `<li><b>${esc(u[0])}</b> <span class="mute small">${esc(u[1])}</span><div>${esc(u[2])}</div></li>`).join('')}</ul></div>
     <div class="card"><h2>Recent log</h2>${s.errors.length ? `<div class="tblbox" style="border:0"><table><tbody>${s.errors.map(e => `<tr><td style="white-space:nowrap">${esc(e.time)}</td><td>${esc(e.msg)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mute">Nothing yet.</p>'}</div>`;
@@ -1187,6 +1236,10 @@ function bindSettings(){
   const sn = $('#b-syncnow'); if (sn) sn.onclick = () => run(sn, async () => { const r = await call('syncNow'); done(r, r.message === 'Done' ? 'Synced with Paymo.' : r.message); });
   const keep = () => $$('[data-cf]').forEach(inp => { S.coDraft[Number(inp.dataset.i)][inp.dataset.cf] = inp.value; });
   $('#b-coadd').onclick = () => { keep(); S.coDraft.push({ name: '', subtitle: '', muse: '', was: '' }); render(); const l = $$('[data-cf="name"]').pop(); if (l) l.focus(); };
+  const keepS = () => $$('[data-sf]').forEach(inp => { S.siteDraft[Number(inp.dataset.i)][inp.dataset.sf] = inp.value; });
+  $('#b-siteadd').onclick = () => { keepS(); S.siteDraft.push({ name: '', url: '', text: '' }); render(); };
+  $$('[data-siterm]').forEach(b => b.onclick = () => { keepS(); S.siteDraft.splice(Number(b.dataset.siterm), 1); render(); });
+  $('#f-site').onsubmit = e => { e.preventDefault(); keepS(); run($('#b-sitesave'), async () => { const r = await call('saveSites', { list: S.siteDraft }); S.siteDraft = null; done(r, 'Servers saved and checked.'); }); };
   $$('[data-up]').forEach(b => b.onclick = () => { keep(); const i = Number(b.dataset.up); const d = S.coDraft; [d[i-1], d[i]] = [d[i], d[i-1]]; render(); });
   $$('[data-corm]').forEach(b => b.onclick = () => { keep(); S.coDraft.splice(Number(b.dataset.corm), 1); render(); });
   $('#f-co').onsubmit = e => { e.preventDefault(); keep(); run($('#b-cosave'), async () => { const r = await call('saveCompanies', { list: S.coDraft }); S.coDraft = null; done(r, 'Companies saved.'); }); };

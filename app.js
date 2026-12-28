@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '2.8';
+  var VERSION = '2.9';
   var UPDATES = [
+    ['2.9', 'Dec 27, 2026', 'Servers: shows whether each of your sites is up and when it was last checked, about every 10 minutes. Edit the list in Settings, which also shows how much of Google\'s daily limits this dashboard uses.'],
     ['2.8', 'Dec 17, 2026', 'Check off Paymo tasks from the dashboard: click or tap the circle on a Paymo task to mark it done in Paymo, with Undo for 10 seconds.'],
     ['2.7', 'Dec 16, 2026', 'Desktop fits one screen: smaller task cards, each column scrolls, company tiles stay at the bottom. Weather is off the desktop; the Muse panel is there instead, and you can answer Muse from the computer or phone with its buttons or by typing.'],
     ['2.6.1', 'Dec 16, 2026', 'TV view on a computer: the mouse pointer shows when you move the mouse (it hides again after 3 seconds), and Esc leaves the TV view.'],
@@ -575,6 +576,113 @@ var App = (function () {
     try { return sync_(); } finally { lock.releaseLock(); }
   }
 
+  /** The 15-minute timer: Paymo, then the sites if they're due. Its run time is what counts toward Google's daily timer limit. */
+  function timerRun() {
+    var t0 = Date.now();
+    try {
+      var msg = syncAll();
+      try { checkSites_(false); } catch (e) { logError('Servers: ' + (e.message || e)); }
+      return msg;
+    } finally { try { addRun_(Date.now() - t0); } catch (e) {} }
+  }
+
+  // ---------- servers: is each site up? ----------
+  // No timer of its own. An open dashboard asks for a check every 10 minutes (page requests don't use Google's
+  // daily timer minutes), and the 15-minute Paymo timer covers the time when no dashboard is open.
+  var SITES = [
+    { name: 'CheckBridge', url: 'https://checkbridge.app', text: '' },
+    { name: 'Ten Four', url: 'https://tenfour.co', text: '' },
+    { name: 'Radio server', url: 'https://ptt.tenfour.co', text: 'Ten Four' },
+    { name: 'Family photos', url: 'https://adlerfamily.app', text: 'Family Photos' },
+    { name: 'Fundraiser', url: 'https://family-fundraiser-delta.vercel.app', text: '' },
+    { name: 'Chaverim', url: 'https://chaverim.clarityfinancialsconsulting.com', text: '' }
+  ];
+  var SITE_EVERY = 10 * 60000;      // a check is due after this long
+  var SITE_SLOW = 60 * 60000;       // a site that doesn't answer at all can hold a check for a minute, so it's retried hourly
+  function json_(key, def) { try { return JSON.parse(props_().getProperty(key) || 'null') || def; } catch (e) { return def; } }
+  function siteList_() { return json_('SITES', SITES); }
+  function sites_() {
+    var st = json_('SITE_STATE', { last: 0, by: {} });
+    return { last: st.last || 0, every: SITE_EVERY, list: siteList_().map(function (x) {
+      var r = st.by[x.url] || {};
+      return { name: x.name, url: x.url, text: x.text || '', up: r.at ? !!r.up : null, at: r.at || 0, since: r.since || 0, why: r.why || '' };
+    }) };
+  }
+  function judge_(x, r) {
+    var code = r.getResponseCode();
+    if (code >= 400) return { up: false, why: 'Error ' + code };
+    if (x.text && r.getContentText().toLowerCase().indexOf(String(x.text).toLowerCase()) < 0) return { up: false, why: 'Page is missing "' + x.text + '"' };
+    return { up: true, why: '' };
+  }
+  /** Load these sites together. If one doesn't answer, Google fails the whole batch, so then ask one at a time. */
+  function ask_(list) {
+    var opt = function (x) { return { url: x.url, muteHttpExceptions: true, followRedirects: true }; };
+    try { return UrlFetchApp.fetchAll(list.map(opt)).map(function (r, i) { return judge_(list[i], r); }); } catch (e) {}
+    var t0 = Date.now();
+    return list.map(function (x) {
+      if (Date.now() - t0 > 150000) return null;       // out of time: leave it as it was
+      try { return judge_(x, UrlFetchApp.fetch(x.url, { muteHttpExceptions: true, followRedirects: true })); }
+      catch (e) { return { up: false, why: 'No answer', dead: true }; }
+    });
+  }
+  /** Check the sites if it's been 10 minutes (or now, when forced). A site is only called down after two tries. */
+  function checkSites_(force) {
+    var c = cache_(), st = json_('SITE_STATE', { last: 0, by: {} }), now = Date.now();
+    if (!force && now - (st.last || 0) < SITE_EVERY - 30000) return false;
+    if (c.get('sites:busy')) return false;             // the TV and the computer asked at the same moment
+    c.put('sites:busy', '1', 240);
+    try {
+      var by = {}, all = siteList_(), due = all.filter(function (x) {
+        var o = st.by[x.url]; if (o) by[x.url] = o;
+        return force || !(o && o.dead && now - o.at < SITE_SLOW);
+      });
+      var got = due.length ? ask_(due) : [], again = [];
+      got.forEach(function (g, i) { if (g && !g.up && !g.dead) again.push(i); });
+      if (again.length) {
+        Utilities.sleep(3000);
+        ask_(again.map(function (i) { return due[i]; })).forEach(function (g, k) { if (g) got[again[k]] = g; });
+      }
+      due.forEach(function (x, i) {
+        var g = got[i], o = by[x.url]; if (!g) return;
+        by[x.url] = { up: g.up, why: g.why, dead: !!g.dead, at: Date.now(), since: o && o.up === g.up ? o.since : Date.now() };
+      });
+      props_().setProperty('SITE_STATE', JSON.stringify({ last: Date.now(), by: by }));
+    } finally { c.remove('sites:busy'); }
+    return true;
+  }
+  /** Called by the page: when a check is due, or by the "Check now" button. */
+  function checkSites(a) { checkSites_(!!(a && a.now === true)); return sites_(); }
+  function saveSites(a) {
+    var seen = {}, out = [], list = Array.isArray(a.list) ? a.list : [];
+    if (list.length > 20) throw new Error('Up to 20 sites.');
+    list.forEach(function (x) {
+      var name = mt_(x.name, 40), url = String(x.url || '').trim().replace(/\/+$/, '');
+      if (!name && !url) return;
+      if (!name) throw new Error('Type a name for ' + url.slice(0, 80) + '.');
+      if (!/^https?:\/\/[^\s"'<>]+\.[^\s"'<>]+$/i.test(url) || url.length > 300) throw new Error('Type a full address for ' + name + ', starting with https://');
+      if (seen[url]) throw new Error('Two sites have the same address.');
+      seen[url] = 1; out.push({ name: name, url: url, text: mt_(x.text, 80) });
+    });
+    // An empty list is saved as [] on purpose: it hides the panel.
+    props_().setProperty('SITES', JSON.stringify(out));
+    checkSites_(true);
+    return getSettings();
+  }
+
+  // ---------- how much of Google's daily limits this uses ----------
+  function addRun_(ms) {
+    var u = json_('RUNS', {}), d = today_(), o = u[d] || { ms: 0, n: 0 }, keep = {};
+    o.ms += ms; o.n++; u[d] = o;
+    Object.keys(u).sort().slice(-3).forEach(function (k) { keep[k] = u[k]; });
+    props_().setProperty('RUNS', JSON.stringify(keep));
+  }
+  function usage_() {
+    var u = json_('RUNS', {}), t = today_(), y = addDays_(t, -1), mail = null;
+    try { mail = MailApp.getRemainingDailyQuota(); } catch (e) {}
+    var f = function (o) { return o ? { min: Math.round(o.ms / 6000) / 10, runs: o.n } : null; };
+    return { today: f(u[t]), yesterday: f(u[y]), mailLeft: mail };
+  }
+
   function sync_() {
     var started = Date.now(), resolve = resolver_(), rows = [], failed = [], errors = [];
     SLOTS.forEach(function (slot) {
@@ -867,7 +975,7 @@ var App = (function () {
     return { today: today, tomorrow: tmr, now: now, version: VERSION, totals: t, companies: cos.map(function (c) { return byCo[c.name]; }),
              looseInboxes: loose, tasks: work, personal: p, events: events, next: next, unassigned: unassigned,
              sync: { last: s.last || 0, errors: s.errors || [], gmail: gmailLast }, connected: connected, inboxCount: workBoxes.length, oldScripts: old,
-             weather: weather_() };
+             weather: weather_(), sites: sites_() };
   }
 
   function refresh(a, u) {
@@ -1087,7 +1195,7 @@ var App = (function () {
     var errors = read_('Log').rows.slice(-30).reverse().map(function (r) { return { time: fmt_(r.Time), msg: String(r.Message || '') }; });
     return { slots: slots, companies: companies_(), inboxes: inboxes_(), rules: rules, secret: props_().getProperty('REPORT_SECRET') || '',
              url: appUrl_(), sync: { last: s.last || 0, seconds: s.seconds, errors: s.errors || [] }, errors: errors, version: VERSION, updates: UPDATES,
-             personal: personalEmail_(), tvs: tvCount_(),
+             personal: personalEmail_(), tvs: tvCount_(), sites: sites_(), usage: usage_(),
              oldScripts: inboxes_().filter(function (b) { return Number(props_().getProperty('rv:' + b.email) || 1) < REPORTER_VERSION; }).map(function (b) { return b.email; }) };
   }
 
@@ -1249,10 +1357,10 @@ var App = (function () {
   }
 
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
-  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer, completeTask: completeTask };
+  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer, completeTask: completeTask, checkSites: checkSites };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
                 getSettings: getSettings, setPersonal: setPersonal, tvLink: tvLink, tvInfo: tvInfo, tvSignOut: tvSignOut, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
-                removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey };
+                removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey, saveSites: saveSites };
 
   function api(action, args) {
     args = args || {};
@@ -1272,7 +1380,7 @@ var App = (function () {
   }
 
   return {
-    doGet: doGet, doPost: doPost, api: api, setup: setup, logError: logError, syncAll: syncAll,
+    doGet: doGet, doPost: doPost, api: api, setup: setup, logError: logError, syncAll: timerRun,
     _test: { bucket: bucket_, words: words_ }
   };
 })();

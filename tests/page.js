@@ -13,7 +13,7 @@ const A = (p, w) => ({
   projects: { projects: [{ id: 11, name: 'Campaign', client_id: 1 }, { id: 12, name: 'Issue', client_id: 2 }] },
   clients: { clients: [{ id: 1, name: 'Acme Dental' }, { id: 2, name: 'Fleishigs' }] }
 }[p] || {});
-const env = makeEnv({ paymo: { accounts: { 'KEY-AAAAAAAAAA': A } }, srcDir: path.join(__dirname, '..'), weather: require('./wxfix') });
+const env = makeEnv({ paymo: { accounts: { 'KEY-AAAAAAAAAA': A } }, srcDir: path.join(__dirname, '..'), weather: require('./wxfix'), sites: u => /adlerfamily/.test(u) ? [530, 'x'] : [200, 'Ten Four'] });
 const C = env.ctx;
 const fresh = () => vm.runInContext('delete App', C);
 const api = (a, args) => { fresh(); return C.api(a, args); };
@@ -90,6 +90,7 @@ const text = () => w.document.getElementById('app').textContent;
   $('#pem').value = 'other@gmail.com'; $('#f-pem').dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(80);
   ok(/Personal Gmail saved/.test(text()) && env.props.PERSONAL_EMAIL === 'other@gmail.com', 'personal Gmail can be changed');
   $('#pem').value = 'bestyaakovperl@gmail.com'; $('#f-pem').dispatchEvent(new w.Event('submit', { cancelable: true })); await wait(80);
+  ok($$('.siteedit').length === 6 && /Google limits/.test(text()) && /Emails left today/.test(text()), 'servers list and Google limits in settings');
   ok($('#repfor') && /Link a Gmail account/.test(text()), 'Link a Gmail account box at the top of settings');
   $('#repfor').value = 'Bonus'; $('#repfor').dispatchEvent(new w.Event('change')); await wait(80);
   ok(/var COMPANY = 'Bonus';/.test($('#repcode').value) && /var SECRET = '[a-f0-9]{40}';/.test($('#repcode').value) && $$('.steps2 li').length === 7, 'picking a company shows its filled-in code and all steps');
@@ -124,6 +125,8 @@ const text = () => w.document.getElementById('app').textContent;
     ok(!$('.dc.isdone') && !$('#cktoast') && api('dashboard', { token: T }).data.tasks.some(t => t.key === key), 'Undo puts it back');
   }
   ok(!$('.dkw') && $('#muse') && $('#muse').hidden, 'no weather on desktop; Muse panel hidden while Muse is quiet');
+  ok($$('.dka .sv').length === 6 && $$('.dka .sv.dn').length === 1 && /Error 530/.test($('.sv.dn').textContent) && /1 down/.test($('.dkh .live').textContent), 'servers panel on desktop shows the one that is down');
+  $('#b-sv').click(); await wait(60); ok(/Servers checked/.test(text()), 'Check now works');
   ok($$('.dkl').length === 3 && $$('.dkt').length === 7, 'task lists and company tiles on desktop');
   {
     const MK0 = api('museInfo', { token: T }).data.key;
@@ -165,6 +168,7 @@ const text = () => w.document.getElementById('app').textContent;
   ok($('.tv') && w.document.body.classList.contains('tvmode'), 'TV view');
   ok($$('.tvcol').length === 3 && $$('.costrip .ct').length === 7, 'three task columns and company strip');
   ok(/Personal/.test($('.pers').textContent) && /Not in work totals/.test($('.pers').textContent), 'personal panel');
+  ok($$('.svt span').length === 6 && $$('.svt span.dn').length === 1 && /Checked \d/.test($('.svt small').textContent), 'servers line on the TV');
   ok($('.wx') && /Toms River/.test($('.wx').textContent) && $$('.wx .wh > div').length === 4, 'TV shows the weather with 4 hours');
   ok(!$('#b-out') && !$('#b-ra'), 'nothing to click on the TV except the view switch');
   ok(!/undefined|NaN|\[object/.test(text()), 'no undefined/NaN on TV view');

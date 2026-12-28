@@ -21,6 +21,12 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 - **Personal:** the personal Gmail (Settings → Gmail accounts → Personal Gmail) gets its own green section. Its unread count, calendar and Google Tasks never count in the work totals.
 - Each Gmail account needs **reporter.gs version 2** pasted again, plus the Google Tasks API service (Services + → Google Tasks API → Add). Settings marks accounts still on the old script.
 
+## 2.9: Servers
+
+- Shows whether each site is up and when it was last checked. Edit the list in **Settings → Servers**. It sends no emails.
+- It has no timer of its own. An open dashboard asks for a check every 10 minutes, and the 15-minute Paymo timer covers the rest, so it uses almost none of Google's daily timer limit.
+- **Settings → Google limits** shows this dashboard's own timer minutes and the emails left today.
+
 ## Office TV on a Raspberry Pi
 
 1. Flash **Raspberry Pi OS (64-bit, with desktop)** with Raspberry Pi Imager. In its settings, set the username, password and Wi-Fi.

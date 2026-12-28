@@ -288,4 +288,38 @@ console.log('muse');
   ok(!api('museFeed', {}).ok, 'needs a login');
   ok(api('newMuseKey', { token: T }).data.key !== K && !post({ muse: 'done', key: K }).ok, 'new key stops the old one');
 }
+console.log('servers');
+{
+  let photos = [200, '<h1>Family Photos</h1>'], hits = 0;
+  env.opts.sites = u => { hits++; return /adlerfamily/.test(u) ? photos : /ptt/.test(u) ? [200, 'Ten Four'] : [200, 'hi']; };
+  const state = () => JSON.parse(env.props.SITE_STATE), age = ms => { const s = state(); s.last -= ms; Object.keys(s.by).forEach(k => s.by[k].at -= ms); env.props.SITE_STATE = JSON.stringify(s); };
+  const by = (r, n) => r.list.find(x => x.name === n);
+  delete env.props.SITE_STATE;
+  let r = api('dashboard', { token: T }).data.sites;
+  ok(r.last === 0 && r.list.length === 6 && r.list.every(x => x.up === null), 'six sites, not checked yet; loading the dashboard checks nothing');
+  r = api('checkSites', { token: T }).data;
+  ok(r.list.every(x => x.up === true && x.at) && hits === 6, 'all up, one request each');
+  api('checkSites', { token: T }); ok(hits === 6, 'no second check inside 10 minutes');
+  const since = by(r, 'Family photos').since;
+  age(11 * 60000); photos = [200, 'Cloudflare login']; hits = 0;
+  r = api('checkSites', { token: T }).data;
+  ok(by(r, 'Family photos').up === false && /missing/.test(by(r, 'Family photos').why) && hits === 7, 'wrong page counts as down, after a second try');
+  ok(by(r, 'CheckBridge').since < by(r, 'Family photos').since + 1 && by(r, 'CheckBridge').up, 'others stay up');
+  photos = [530, 'x']; r = api('checkSites', { token: T, now: true }).data;
+  ok(by(r, 'Family photos').why === 'Error 530', 'Check now ignores the 10 minutes and shows the error');
+  photos = null; r = api('checkSites', { token: T, now: true }).data;
+  ok(by(r, 'Family photos').why === 'No answer' && by(r, 'CheckBridge').up === true, 'one dead site does not take the others down');
+  age(11 * 60000); hits = 0; api('checkSites', { token: T });
+  ok(hits === 5, 'a dead site is skipped until an hour has passed');
+  age(61 * 60000); photos = [200, 'family photos']; r = api('checkSites', { token: T }).data;
+  ok(by(r, 'Family photos').up === true, 'comes back up');
+  age(11 * 60000); fresh(); const before = state().last; C.syncAll();
+  ok(state().last > before && Object.values(JSON.parse(env.props.RUNS))[0].n >= 1, 'the timer checks too, and its run time is counted');
+  const g = api('getSettings', { token: T }).data;
+  ok(g.usage.mailLeft === 100 && g.usage.today.runs >= 1 && g.sites.list.length === 6, 'settings show the limits and the list');
+  ok(!api('saveSites', { token: T, list: [{ name: 'X', url: 'javascript:alert(1)' }] }).ok && !api('saveSites', { list: [] }).ok, 'bad address refused; needs a login');
+  ok(api('saveSites', { token: T, list: [{ name: 'One', url: 'https://one.com/' }] }).data.sites.list[0].url === 'https://one.com', 'list saved');
+  ok(api('saveSites', { token: T, list: [] }).data.sites.list.length === 0, 'an empty list stays empty');
+  ok(!api('checkSites', {}).ok, 'checking needs a login');
+}
 console.log('\n' + pass + ' passed');
