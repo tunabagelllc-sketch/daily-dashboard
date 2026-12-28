@@ -23,8 +23,9 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '3.0';
+  var VERSION = '3.1';
   var UPDATES = [
+    ['3.1', 'Dec 28, 2026', 'Alert quiet times: no email, text or call from midnight to 6 AM, or from Friday sundown until 15 minutes after sundown on Saturday. If a site is still down when quiet time ends, you get the alert then. Change the times under Settings, Alerts.'],
     ['3.0', 'Dec 27, 2026', 'Alerts: when a site goes down you get an email, and once Twilio is filled in under Settings, a text and a phone call. You also get an email and a text when it comes back.'],
     ['2.9', 'Dec 27, 2026', 'Servers: shows whether each of your sites is up and when it was last checked, about every 10 minutes. Edit the list in Settings, which also shows how much of Google\'s daily limits this dashboard uses.'],
     ['2.8', 'Dec 17, 2026', 'Check off Paymo tasks from the dashboard: click or tap the circle on a Paymo task to mark it done in Paymo, with Undo for 10 seconds.'],
@@ -635,7 +636,7 @@ var App = (function () {
     try {
       var by = {}, all = siteList_(), due = all.filter(function (x) {
         var o = st.by[x.url]; if (o) by[x.url] = o;
-        return force || !(o && o.dead && now - o.at < SITE_SLOW);
+        return force || !(o && o.dead && now - o.at < SITE_SLOW) || (o.owe && !quietNow_());   // a held alert is checked fresh before it goes out
       });
       var got = due.length ? ask_(due) : [], again = [];
       got.forEach(function (g, i) { if (g && !g.up && !g.dead) again.push(i); });
@@ -655,12 +656,23 @@ var App = (function () {
         st.last = Date.now(); props_().setProperty('SITE_STATE', JSON.stringify(st));
         return true;
       }
-      var down = [], back = [];
+      // owe: what still has to be sent about this site. During quiet time it stays owed, and an outage that ends before then is never sent.
       due.forEach(function (x, i) {
         var g = got[i], o = by[x.url]; if (!g) return;
-        if (o && o.up && !g.up) down.push({ name: x.name, url: x.url, why: g.why });
-        if (o && !o.up && g.up) back.push({ name: x.name, url: x.url, since: o.since });
-        by[x.url] = { up: g.up, why: g.why, dead: !!g.dead, at: Date.now(), since: o && o.up === g.up ? o.since : Date.now() };
+        var owe = (o && o.owe) || '', was = (o && o.was) || 0, same = !!o && o.up === g.up;
+        if (o && o.up && !g.up) owe = owe === 'back' ? '' : 'down';
+        if (o && !o.up && g.up) { if (owe === 'down') owe = ''; else { owe = 'back'; was = o.since; } }
+        var n = { up: g.up, why: g.why, dead: !!g.dead, at: Date.now(), since: same ? o.since : Date.now() };
+        if (owe) n.owe = owe;
+        if (owe === 'back') n.was = was;
+        by[x.url] = n;
+      });
+      var down = [], back = [];
+      if (!quietNow_()) all.forEach(function (x) {
+        var o = by[x.url]; if (!o || !o.owe) return;
+        if (o.owe === 'down') down.push({ name: x.name, url: x.url, why: o.why, since: o.since });
+        else back.push({ name: x.name, url: x.url, since: o.was, till: o.since });
+        delete o.owe; delete o.was;
       });
       props_().setProperty('SITE_STATE', JSON.stringify({ last: Date.now(), by: by }));   // saved before alerting, so nothing is sent twice
       if (down.length || back.length) tell_(down, back);
@@ -690,12 +702,50 @@ var App = (function () {
   function alerts_() {
     var a = json_('ALERTS', {});
     return { email: a.email === undefined ? (adminEmails_()[0] || '') : a.email, sid: a.sid || '', from: a.from || '', to: a.to || '',
-             sms: a.sms !== false, call: a.call !== false, token: props_().getProperty('TWILIO_TOKEN') || '' };
+             sms: a.sms !== false, call: a.call !== false, quiet: quietSet_(a.quiet), token: props_().getProperty('TWILIO_TOKEN') || '' };
+  }
+  // Quiet time: nothing at all is sent. Each night, and from Friday sundown until some minutes after sundown on Saturday.
+  function alertClock_() { return typeof TEST_CLOCK === 'function' ? TEST_CLOCK() : Date.now(); }      // the tests set their own time
+  function quietSet_(q) {
+    q = q || {};
+    var t = function (v, d) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : d; };
+    return { night: q.night !== false, from: t(q.from, '00:00'), to: t(q.to, '06:00'), shabbos: q.shabbos !== false, after: q.after === undefined ? 15 : n_(q.after) };
+  }
+  /** Sundown on a yyyy-MM-dd date at the weather location, in ms. NOAA's formula, good to about a minute, so it needs no web service. */
+  function sundown_(ymd) {
+    var pl = wxPlace_(), R = Math.PI / 180, p = ymd.split('-').map(Number), noon = Date.UTC(p[0], p[1] - 1, p[2], 12), ms = noon - pl.lon * 240000 + 5 * 3600000;
+    for (var i = 0; i < 3; i++) {
+      var T = (ms / 86400000 + 2440587.5 - 2451545) / 36525;
+      var L = (280.46646 + T * (36000.76983 + T * 0.0003032)) % 360, M = 357.52911 + T * (35999.05029 - 0.0001537 * T), ec = 0.016708634 - T * 0.000042037;
+      var C = Math.sin(M * R) * (1.914602 - T * 0.004817) + Math.sin(2 * M * R) * (0.019993 - 0.000101 * T) + Math.sin(3 * M * R) * 0.000289;
+      var om = (125.04 - 1934.136 * T) * R, lam = (L + C - 0.00569 - 0.00478 * Math.sin(om)) * R, ep = (23.439291 - 0.0130042 * T + 0.00256 * Math.cos(om)) * R;
+      var dec = Math.asin(Math.sin(ep) * Math.sin(lam)), y = Math.pow(Math.tan(ep / 2), 2), l = L * R, m = M * R;
+      var eq = 4 / R * (y * Math.sin(2 * l) - 2 * ec * Math.sin(m) + 4 * ec * y * Math.sin(m) * Math.cos(2 * l) - 0.5 * y * y * Math.sin(4 * l) - 1.25 * ec * ec * Math.sin(2 * m));
+      var ha = Math.acos(Math.cos(90.833 * R) / (Math.cos(pl.lat * R) * Math.cos(dec)) - Math.tan(pl.lat * R) * Math.tan(dec)) / R;
+      ms = noon + (-4 * pl.lon - eq + 4 * ha) * 60000;
+    }
+    return ms;
+  }
+  function ymdAdd_(ymd, n) { var p = ymd.split('-').map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+  function weekday_(ymd) { return new Date(ymd + 'T00:00:00Z').getUTCDay(); }
+  /** Why nothing may be sent at this moment: 'shabbos', 'night' or ''. */
+  function quietAt_(q, ms) {
+    var ymd = dayOf_(ms), wd = weekday_(ymd);
+    if (q.shabbos && ((wd === 5 && ms >= sundown_(ymd)) || (wd === 6 && ms < sundown_(ymd) + q.after * 60000))) return 'shabbos';
+    if (!q.night || q.from === q.to) return '';
+    var t = Utilities.formatDate(new Date(ms), TZ, 'HH') + ':' + ('0' + new Date(ms).getUTCMinutes()).slice(-2);
+    return (q.from < q.to ? t >= q.from && t < q.to : t >= q.from || t < q.to) ? 'night' : '';
+  }
+  function quietNow_() { return quietAt_(alerts_().quiet, alertClock_()); }
+  function nextShabbos_(q) {
+    var now = alertClock_(), d = dayOf_(now), wd = weekday_(d), fri = ymdAdd_(d, wd === 6 ? (now < sundown_(d) + q.after * 60000 ? -1 : 6) : 5 - wd);
+    return { from: fmt_(new Date(sundown_(fri))), to: fmt_(new Date(sundown_(ymdAdd_(fri, 1)) + q.after * 60000)) };
   }
   function twReady_(a) { return !!(a.sid && a.token && a.from && a.to); }
   function alertInfo_() {
     var a = alerts_();
-    return { email: a.email, sid: a.sid, from: a.from, to: a.to, sms: a.sms, call: a.call, token: mask_(a.token), ready: twReady_(a) };
+    return { email: a.email, sid: a.sid, from: a.from, to: a.to, sms: a.sms, call: a.call, token: mask_(a.token), ready: twReady_(a),
+             quiet: a.quiet, quietNow: quietNow_(), shabbos: nextShabbos_(a.quiet) };
   }
   function twilio_(a, what, body) {
     var r = UrlFetchApp.fetch('https://api.twilio.com/2010-04-01/Accounts/' + a.sid + '/' + what + '.json', {
@@ -712,8 +762,8 @@ var App = (function () {
   /** One failure never stops the others. A call is only made when something goes down. */
   function tell_(down, back) {
     var a = alerts_(), lines = [], names = function (l) { return l.map(function (x) { return x.name; }).join(', '); };
-    down.forEach(function (x) { lines.push('DOWN: ' + x.name + ' (' + x.why + ') ' + x.url); });
-    back.forEach(function (x) { lines.push('Back up: ' + x.name + ', was down ' + Math.max(1, Math.round((Date.now() - x.since) / 60000)) + ' min. ' + x.url); });
+    down.forEach(function (x) { lines.push('DOWN: ' + x.name + ' (' + x.why + ')' + (Date.now() - x.since > 15 * 60000 ? ' since ' + fmt_(new Date(x.since)) : '') + ' ' + x.url); });
+    back.forEach(function (x) { lines.push('Back up: ' + x.name + ', was down ' + Math.max(1, Math.round(((x.till || Date.now()) - x.since) / 60000)) + ' min. ' + x.url); });
     var subj = down.length ? 'DOWN: ' + names(down) : 'Back up: ' + names(back);
     var go = function (what, fn) { try { fn(); } catch (e) { logError('Alert by ' + what + ' failed: ' + (e.message || e)); } };
     if (a.email) go('email', function () { mail_(a.email, subj, lines.join('\n') + '\n\nChecked ' + fmt_(new Date()) + '\n' + appUrl_()); });
@@ -733,7 +783,12 @@ var App = (function () {
     if (email && !validEmail_(email)) throw new Error('Type a valid email address for the alerts.');
     if (sid && !/^AC[a-f0-9]{32}$/i.test(sid)) throw new Error('Type the Account SID from Twilio. It starts with AC and has 34 characters.');
     if (token && !/^[A-Za-z0-9]{20,80}$/.test(token)) throw new Error('That does not look like a Twilio Auth Token.');
-    props_().setProperty('ALERTS', JSON.stringify({ email: email, sid: sid, from: phone_(a.from, 'the Twilio number'), to: phone_(a.to, 'your cell number'), sms: a.sms !== false, call: a.call !== false }));
+    var q = a.quiet;
+    if (q) {
+      [q.from, q.to].forEach(function (v) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(v || '')) throw new Error('Type both quiet times.'); });
+      if (!/^\d{1,3}$/.test(String(q.after)) || Number(q.after) > 180) throw new Error('Type the minutes after sundown, from 0 to 180.');
+    }
+    props_().setProperty('ALERTS', JSON.stringify({ quiet: q ? quietSet_(q) : alerts_().quiet, email: email, sid: sid, from: phone_(a.from, 'the Twilio number'), to: phone_(a.to, 'your cell number'), sms: a.sms !== false, call: a.call !== false }));
     if (token) props_().setProperty('TWILIO_TOKEN', token);        // blank keeps the saved one
     if (!sid) props_().deleteProperty('TWILIO_TOKEN');
     return getSettings();
@@ -1460,6 +1515,6 @@ var App = (function () {
 
   return {
     doGet: doGet, doPost: doPost, api: api, setup: setup, logError: logError, syncAll: timerRun,
-    _test: { bucket: bucket_, words: words_ }
+    _test: { bucket: bucket_, words: words_, sundown: sundown_, quietAt: quietAt_ }
   };
 })();

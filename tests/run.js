@@ -324,6 +324,7 @@ console.log('servers');
 }
 console.log('alerts');
 {
+  let clock = Date.parse('2026-12-29T17:00:00Z'); const X = vm.runInContext('App', C)._test; C.TEST_CLOCK = () => clock;
   let bad = {}; env.opts.tw = [];
   env.opts.sites = u => { const k = Object.keys(bad).find(x => u.includes(x)); return k ? bad[k] : [200, 'Ten Four Family Photos']; };
   delete env.props.SITES; delete env.props.SITE_STATE;
@@ -352,5 +353,30 @@ console.log('alerts');
   ok(env.mails.length === n + 1, 'a Twilio failure does not stop the email');
   ok(/Twilio said: Authenticate/.test(api('testAlert', { token: T, how: 'text' }).error), 'the test button shows what Twilio said');
   ok(!api('saveAlerts', { email: 'x@y.com' }).ok, 'needs a login');
+  // quiet times
+  const Q = { night: true, from: '00:00', to: '06:00', shabbos: true, after: 15 }, at = t => X.quietAt(Q, Date.parse(t));
+  const near = (d, t) => Math.abs(X.sundown(d) - Date.parse(t)) < 90000;
+  ok(near('2026-12-21', '2026-12-21T16:34:00-05:00') && near('2026-06-21', '2026-06-21T20:29:00-04:00'), 'sundown in Toms River, winter and summer: ' + new Date(X.sundown('2026-12-21')).toISOString() + ' ' + new Date(X.sundown('2026-06-21')).toISOString());
+  ok(at('2026-12-29T23:59:00-05:00') === '' && at('2026-12-30T00:00:00-05:00') === 'night' && at('2026-12-30T05:59:00-05:00') === 'night' && at('2026-12-30T06:00:00-05:00') === '', 'quiet from midnight until 6 AM');
+  for (const [f, sa] of [['2027-01-01', '2027-01-02'], ['2026-07-03', '2026-07-04'], ['2027-03-12', '2027-03-13']]) {
+    const a = X.sundown(f), b = X.sundown(sa) + 15 * 60000, q = ms => X.quietAt(Q, ms);
+    ok(q(a - 1000) === '' && q(a + 1000) === 'shabbos' && q(b - 12 * 3600000) === 'shabbos' && q(b - 1000) === 'shabbos' && q(b + 1000) === '', 'Shabbos ' + f + ' starts and ends on time');
+  }
+  env.opts.twFail = false; bad = { vercel: [500, ''] }; chk();
+  n = env.mails.length; let t = tw.length;
+  const same = () => env.mails.length === n && tw.length === t;
+  clock = Date.parse('2027-01-01T22:00:00-05:00');
+  bad.ptt = [530, '']; chk(); chk(); ok(same(), 'goes down on Shabbos: nothing sent');
+  delete bad.ptt; chk(); clock = Date.parse('2027-01-02T18:00:00-05:00'); chk(); ok(same(), 'and back before it ends: still nothing');
+  clock = Date.parse('2027-01-04T02:00:00-05:00'); bad.ptt = [530, '']; chk(); ok(same(), 'goes down at 2 AM: nothing sent');
+  clock = Date.parse('2027-01-04T06:05:00-05:00'); chk();
+  ok(env.mails.length === n + 1 && /^DOWN: Radio/.test(m().subject) && tw.length === t + 2, 'still down at 6 AM: email, text and call');
+  chk(); ok(env.mails.length === n + 1, 'only once');
+  n = env.mails.length; t = tw.length; clock = Date.parse('2027-01-05T03:00:00-05:00'); delete bad.ptt; chk(); ok(same(), 'comes back at night: held');
+  clock = Date.parse('2027-01-05T06:05:00-05:00'); chk(); ok(env.mails.length === n + 1 && /^Back up: Radio/.test(m().subject), 'and sent in the morning');
+  r = api('saveAlerts', Object.assign({}, good, { quiet: { night: false, from: '00:00', to: '06:00', shabbos: true, after: '50' } }));
+  ok(r.data.alerts.quiet.night === false && r.data.alerts.quiet.after === 50, 'quiet times can be changed');
+  ok(api('saveAlerts', good).data.alerts.quiet.after === 50, 'a page without the new boxes keeps them');
+  ok(!api('saveAlerts', Object.assign({}, good, { quiet: { from: '', to: '06:00', after: '15' } })).ok, 'an empty time is refused');
 }
 console.log('\n' + pass + ' passed');

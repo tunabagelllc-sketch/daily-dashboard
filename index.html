@@ -481,7 +481,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '3.0';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '3.1';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -773,6 +773,13 @@ function alertCard(s){
       ${f('al-sid', 'Twilio Account SID', a.sid, 'placeholder="AC…"')}${f('al-token', 'Twilio Auth Token', '', `type="password" placeholder="${a.token ? 'Saved ' + esc(a.token) + '. Blank keeps it' : ''}"`)}
       ${f('al-from', 'Twilio phone number', a.from, 'inputmode="tel"')}</div>
       <label class="opt"><input type="checkbox" id="al-sms" ${a.sms ? 'checked' : ''}> Text me</label> <label class="opt"><input type="checkbox" id="al-call" ${a.call ? 'checked' : ''}> Call me</label>
+      <h3 style="margin:16px 0 4px">Quiet times</h3>
+      <p class="small mute" style="margin:0">No email, text or call. If a site is still down when quiet time ends, the alert goes out then.${a.quietNow ? ' <b>It is quiet time now.</b>' : ''}</p>
+      <label class="opt"><input type="checkbox" id="al-night" ${a.quiet.night ? 'checked' : ''}> Every night</label>
+      <div class="algrid">${f('al-qfrom', 'From', a.quiet.from, 'type="time" required')}${f('al-qto', 'Until', a.quiet.to, 'type="time" required')}</div>
+      <label class="opt"><input type="checkbox" id="al-shab" ${a.quiet.shabbos ? 'checked' : ''}> Shabbos, from Friday sundown</label>
+      <div class="algrid">${f('al-after', 'Minutes after sundown on Saturday', a.quiet.after, 'type="number" min="0" max="180" required')}</div>
+      ${a.quiet.shabbos ? `<p class="small mute" style="margin:0">This week: ${esc(a.shabbos.from)} to ${esc(a.shabbos.to)}</p>` : ''}
       <div class="ctrls" style="margin-top:10px"><button class="primary" id="b-alsave">Save alerts</button><button type="button" data-test="email">Test email</button><button type="button" data-test="text" ${a.ready ? '' : 'disabled'}>Test text</button><button type="button" data-test="call" ${a.ready ? '' : 'disabled'}>Test call</button></div></form></div>`;
 }
 function useCard(s){
@@ -1247,7 +1254,7 @@ function bindSettings(){
   const sn = $('#b-syncnow'); if (sn) sn.onclick = () => run(sn, async () => { const r = await call('syncNow'); done(r, r.message === 'Done' ? 'Synced with Paymo.' : r.message); });
   const keep = () => $$('[data-cf]').forEach(inp => { S.coDraft[Number(inp.dataset.i)][inp.dataset.cf] = inp.value; });
   $('#b-coadd').onclick = () => { keep(); S.coDraft.push({ name: '', subtitle: '', muse: '', was: '' }); render(); const l = $$('[data-cf="name"]').pop(); if (l) l.focus(); };
-  $('#f-al').onsubmit = e => { e.preventDefault(); run($('#b-alsave'), async () => { const v = k => $('#al-' + k).value; done(await call('saveAlerts', { email: v('email'), to: v('to'), sid: v('sid'), auth: v('token'), from: v('from'), sms: $('#al-sms').checked, call: $('#al-call').checked }), 'Alerts saved.'); }); };
+  $('#f-al').onsubmit = e => { e.preventDefault(); run($('#b-alsave'), async () => { const v = k => $('#al-' + k).value; done(await call('saveAlerts', { email: v('email'), to: v('to'), sid: v('sid'), auth: v('token'), from: v('from'), sms: $('#al-sms').checked, call: $('#al-call').checked, quiet: { night: $('#al-night').checked, from: v('qfrom'), to: v('qto'), shabbos: $('#al-shab').checked, after: v('after') } }), 'Alerts saved.'); }); };
   $$('[data-test]').forEach(b => b.onclick = () => run(b, async () => { const h = b.dataset.test; await call('testAlert', { how: h }); note(h === 'email' ? 'Test email sent.' : h === 'text' ? 'Twilio took the test text. If it does not arrive, the number may still need registering with Twilio.' : 'Calling you now.', 'ok'); }));
   const keepS = () => $$('[data-sf]').forEach(inp => { S.siteDraft[Number(inp.dataset.i)][inp.dataset.sf] = inp.value; });
   $('#b-siteadd').onclick = () => { keepS(); S.siteDraft.push({ name: '', url: '', text: '' }); render(); };
