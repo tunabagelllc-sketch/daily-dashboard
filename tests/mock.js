@@ -114,7 +114,7 @@ function makeEnv(opts) {
       getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/TEST/exec' }) },
     Session: { getEffectiveUser: () => ({ getEmail: () => 'tunabagelllc@gmail.com' }) },
     HtmlService: { createHtmlOutput: (h) => { const o = { html: h, setTitle: () => o, addMetaTag: () => o, setXFrameOptionsMode: () => o, setFaviconUrl: (u) => { o.favicon = u; return o; } }; return o; }, XFrameOptionsMode: { DEFAULT: 'D' } },
-    ContentService: { createTextOutput: (t) => { const o = { text: t, setMimeType: () => o }; return o; }, MimeType: { JSON: 'json' } },
+    ContentService: { createTextOutput: (t) => { const o = { text: t, setMimeType: () => o }; return o; }, MimeType: { JSON: 'json', TEXT: 'text' } },
     Logger: { log: () => {} }
   };
   vm.createContext(ctx);

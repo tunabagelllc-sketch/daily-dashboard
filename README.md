@@ -32,6 +32,13 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 - **Settings → Alerts**: email, text and phone call when a site goes down; email and text when it comes back. Texts and calls go through Twilio and stay off until its four details are saved. The Auth Token is kept in Script Properties, never in this repo.
 - **Quiet times (3.1):** nothing is sent every night from midnight to 6:00 AM, or from Friday sundown until 15 minutes after sundown on Saturday (sundown is calculated for the weather location). A site still down when quiet time ends is alerted then; one that recovered during it is not. **Yom Tov (3.2)** works the same way, two days as outside Israel, worked out from the Hebrew calendar.
 
+## 3.3: Adding tasks
+
+- **Add task** (computer and phone) takes the task, company, due date and notes. It shows at once and is saved in one Gmail account's Google Tasks within about a minute: Tuna Bagel's, or the one picked in **Settings → Adding tasks**. Only that account needs `reporter.gs` version 3.
+- The company you pick is kept in the TaskQueue tab, matched by the task's Google ID, and written in the task's notes ("Company: Fleishigs"). A task typed in Google itself goes under that inbox's company.
+- Google tasks in that account can be checked off here, with Undo.
+- **Link for Claude Duet:** Settings → Adding tasks → Show the link. Opened alone it explains itself; with `&title=…&company=…&due=…` it adds a task. It can only add tasks (up to 60 an hour). The code is kept in Script Properties, never in this repo.
+
 ## Office TV on a Raspberry Pi
 
 1. Flash **Raspberry Pi OS (64-bit, with desktop)** with Raspberry Pi Imager. In its settings, set the username, password and Wi-Fi.
@@ -60,6 +67,6 @@ One page that shows, for every company: open Paymo tasks assigned to you (due to
 
 ## Notes
 
-- The app only reads from Paymo and Gmail. It never changes anything there.
+- The app only reads Gmail. In Paymo it only marks tasks done (or reopens them). In Google Tasks it adds, checks off and reopens tasks, in the one account picked for that.
 - The unread count is conversations (threads), like Gmail's own count.
 - Anyone who can push to this repo can run code in the owner's Google account. Keep push access to the owner only.

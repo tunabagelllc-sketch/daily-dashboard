@@ -307,6 +307,8 @@ body.deskmode .cktoast{left:auto;right:24px;transform:none;bottom:96px;width:420
 .ph .mpan{margin:0 0 4px}.mpan .sh .mst{white-space:nowrap;flex:none}.ph .mans input{font-size:16px}
 .mbox{position:fixed;inset:0;z-index:50;background:rgba(5,7,10,.9);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
 .mbox img{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.addbox{position:fixed;inset:0;z-index:50;background:rgba(5,7,10,.8);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto}
+.addbox form{width:100%;max-width:460px;margin:4vh 0 0;padding:18px}.addbox textarea{min-height:70px;font:inherit;font-size:16px}.addbox .ctrls{margin-top:14px}.addbox .ctrls .primary{flex:1 1 auto}
 .vfoot{text-align:center;font-size:13px;color:var(--mute);padding:18px 0 4px}.vfoot a{color:var(--mute)}
 @media(max-width:600px){.wrap{padding:14px 12px 40px}h1{font-size:23px}.tile .n{font-size:30px}.card{padding:14px}.row>*{flex-basis:100%}}
 /* ---- 2.0: dark look, TV view and phone view ---- */
@@ -481,7 +483,7 @@ window.addEventListener('unhandledrejection', function (ev) { window.onerror('Un
 <script>
 {
 const API = '';
-const PAGE_VERSION = '3.2';   // keep in step with VERSION in app.js
+const PAGE_VERSION = '3.3';   // keep in step with VERSION in app.js
 const KEY = 'dd_token';
 const S = { token: get(KEY), me: null, view: 'home', sub: 'settings', data: {}, busy: false, confirm: null,
   login: { step: 'email', email: get('dd_email') || '', name: '' }, coDraft: null };
@@ -667,16 +669,18 @@ const ICON_HOME = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" s
 const CK = { busy: {}, done: {}, timer: null };
 function ckState(x){ return CK.done[x.key] ? 'done' : CK.busy[x.key] ? 'busy' : ''; }
 function ckBtn(x, st){
-  if (x.src !== 'Paymo' || !x.taskId) return '';
+  if (x.src === 'Paymo' ? !x.taskId : !x.canCheck) return '';
+  const where = x.waiting ? '' : ' in ' + esc(x.src);
   if (st === 'done') return `<span class="ck on" aria-hidden="true">${ICON_CHECK}</span>`;
-  return `<button type="button" class="ck${st === 'busy' ? ' busy' : ''}" data-ck="${esc(x.key)}" ${st === 'busy' ? 'disabled aria-busy="true"' : ''} aria-label="Mark done in Paymo: ${esc(x.task)}" title="Mark done in Paymo">${st === 'busy' ? '' : ICON_CHECK}</button>`;
+  return `<button type="button" class="ck${st === 'busy' ? ' busy' : ''}" data-ck="${esc(x.key)}" ${st === 'busy' ? 'disabled aria-busy="true"' : ''} aria-label="Mark done${where}: ${esc(x.task)}" title="Mark done${where}">${st === 'busy' ? '' : ICON_CHECK}</button>`;
 }
+function ckTask(key){ const d = S.data.dash; return d ? d.tasks.concat(d.personal.tasks).find(t => t.key === key) : null; }
 function ckToast(){
   const keys = Object.keys(CK.done); let t = $('#cktoast');
   if (!keys.length) { if (t) t.remove(); return; }
   if (!t) { t = document.createElement('div'); t.id = 'cktoast'; t.className = 'cktoast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
   const last = keys[keys.length - 1];
-  t.innerHTML = `<span class="ck on" aria-hidden="true">${ICON_CHECK}</span><span class="tx">${keys.length > 1 ? keys.length + ' tasks' : 'Task'} marked done in Paymo</span><button type="button" data-undo="${esc(last)}">Undo</button>`;
+  t.innerHTML = `<span class="ck on" aria-hidden="true">${ICON_CHECK}</span><span class="tx">${keys.length > 1 ? keys.length + ' tasks marked done' : 'Task marked done' + ((ckTask(last) || {}).src ? ' in ' + esc(ckTask(last).src) : '')}</span><button type="button" data-undo="${esc(last)}">Undo</button>`;
   t.querySelector('[data-undo]').onclick = () => ckUndo(last);
 }
 function ckSettle(){
@@ -687,22 +691,23 @@ function ckSettle(){
   }, 10000);
 }
 async function ckDo(key){
-  const x = ((S.data.dash && S.data.dash.tasks) || []).find(t => t.key === key);
+  const x = ckTask(key);
   if (!x || CK.busy[key] || CK.done[key]) return;
   CK.busy[key] = 1; render();
-  try { await call('completeTask', { account: x.account, taskId: x.taskId, done: true }); delete CK.busy[key]; CK.done[key] = { at: Date.now() }; ckSettle(); }
+  try { await call('completeTask', { key: x.key, account: x.account, taskId: x.taskId, done: true }); delete CK.busy[key]; CK.done[key] = { at: Date.now() }; ckSettle(); }
   catch(e) { delete CK.busy[key]; flash = { text: e.message, kind: 'err' }; }
   render(); ckToast();
 }
 async function ckUndo(key){
-  const x = ((S.data.dash && S.data.dash.tasks) || []).find(t => t.key === key);
+  const x = ckTask(key);
   if (!x || !CK.done[key]) return;
   delete CK.done[key]; CK.busy[key] = 1; render(); ckToast();
-  try { await call('completeTask', { account: x.account, taskId: x.taskId, done: false }); flash = { text: 'Reopened in Paymo.', kind: 'ok' }; }
+  try { await call('completeTask', { key: x.key, account: x.account, taskId: x.taskId, done: false }); flash = { text: 'Reopened in ' + x.src + '.', kind: 'ok' }; }
   catch(e) { flash = { text: e.message, kind: 'err' }; }
   delete CK.busy[key]; render();
 }
-function src(t){ return `<a class="src" href="${esc(t.link)}" target="_blank" rel="noopener" title="Open in ${esc(t.src)} to complete it">${esc(t.src)}${ICON_EXT}</a>`; }
+function wt(x){ return !x.waiting ? '' : x.problem ? `<span class="pl late" title="${esc(x.problem)}">Not saved in Google</span>` : '<span class="pl">Going to Google</span>'; }
+function src(t){ return t.waiting ? wt(t) : `<a class="src" href="${esc(t.link)}" target="_blank" rel="noopener" title="Open in ${esc(t.src)} to complete it">${esc(t.src)}${ICON_EXT}</a>`; }
 function coName(t){ return t.company ? esc(t.company) : '<span class="need">Needs a company</span>'; }
 function dayLabel(ymd){ const [y,m,dd] = ymd.split('-').map(Number); return DAYS[new Date(Date.UTC(y, m-1, dd)).getUTCDay()] + ', ' + MON[m-1] + ' ' + dd; }
 function dur(e){ const m = Math.round((e.end - e.start) / 60000); return m <= 0 ? '' : m < 60 ? m + ' min' : (m % 60 ? (m / 60).toFixed(1).replace('.0', '') : m / 60) + ' hr'; }
@@ -983,7 +988,7 @@ function parts(d){
   const loose = d.looseInboxes.length ? `<section class="psec"><div class="sh"><h2>Other inboxes</h2></div><p class="small mute" style="margin:0 0 8px">Not linked to a company yet.${isAdmin() ? ' Link them in <a href="#" data-go="settings">Settings</a>.' : ''}</p>
       ${d.looseInboxes.map(b => `<div class="lrow"><span>${esc(b.email)}</span><span><b class="bl">${b.unread}</b> unread</span></div>`).join('')}</section>` : '';
   const pb = p.box;
-  const pRow = x => `<div class="ptr"><div class="pcb"><div class="tt">${esc(x.task)}</div><div class="tm">${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : `<span class="pl g">${x.when === 'tomorrow' ? 'Tomorrow' : x.noDate ? 'No date' : 'Today'}</span>`}</div></div>${src(x)}</div>`;
+  const pRow = x => { const st = ckState(x); return `<div class="ptr${st === 'done' ? ' isdone' : ''}">${ckBtn(x, st)}<div class="pcb"><div class="tt">${esc(x.task)}</div><div class="tm">${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : `<span class="pl g">${x.when === 'tomorrow' ? 'Tomorrow' : x.noDate ? 'No date' : 'Today'}</span>`}</div></div>${st === 'done' ? `<button type="button" class="undo" data-undo="${esc(x.key)}">Undo</button>` : src(x)}</div>`; };
   return { opts, setupMsg, errs, old, unSec, day, sched, coTile, loose, pb, pRow };
 }
 function phoneView(d){
@@ -1003,14 +1008,15 @@ function phoneView(d){
   const list = inW.filter(x => f === 'All' || (f === NEED ? !x.company : x.company === f));
   const card = x => { const st = ckState(x);
     return `<div class="pc${st === 'done' ? ' isdone' : ''}" style="--c:${coColor(x.company)}">${ckBtn(x, st)}<div class="pcb"><div class="tt">${esc(x.task)}</div>
-    <div class="tm">${st === 'done' ? '<span class="dn">Done in Paymo</span>' : `<span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}`}</div></div>${st === 'done' ? `<button type="button" class="undo" data-undo="${esc(x.key)}">Undo</button>` : src(x)}</div>`; };
+    <div class="tm">${st === 'done' ? `<span class="dn">Done in ${esc(x.src)}</span>` : `<span class="cn">${coName(x)}</span>${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}${x.late ? `<span class="pl late">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="pl">No date</span>' : ''}`}</div></div>${st === 'done' ? `<button type="button" class="undo" data-undo="${esc(x.key)}">Undo</button>` : src(x)}</div>`; };
   const tasksHtml = list.length ? list.map(card).join('') : `<div class="none">${f === 'All' ? (w === 'overdue' ? 'Nothing overdue.' : w === 'today' ? 'Nothing due today.' : 'Nothing due tomorrow.') : 'Nothing here for ' + esc(f) + '.'}</div>`;
   return `<div class="ph">
     <header class="phh"><div class="r1"><h1>${esc(dayLabel(d.today).replace(/^(\w+), /, '$1, '))}</h1><span class="up"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>Updated ${esc(tclock(Math.max(d.sync.last, d.sync.gmail)))}</span></div>
       ${wxPhone(d.weather)}
-      <div class="rb"><button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span>Gmail</span></button><button id="b-ra" class="primary" aria-label="Refresh all">${ICON_REFRESH}<span>All</span></button></div></header>
+      <div class="rb"><button id="b-rp" aria-label="Refresh Paymo">${ICON_REFRESH}<span>Paymo</span></button><button id="b-rg" aria-label="Refresh Gmail">${ICON_REFRESH}<span>Gmail</span></button><button id="b-ra" aria-label="Refresh all">${ICON_REFRESH}<span>All</span></button></div></header>
     ${noteHtml()}${setupMsg}${errs}${old}${d.sites && d.sites.list.some(x => x.up === false) ? `<div class="msg warn">Down: ${esc(d.sites.list.filter(x => x.up === false).map(x => x.name).join(', '))}</div>` : ''}
     <section class="mpan" id="muse" data-ix="1" hidden></section>
+    <button class="primary" data-addtask="1">+ Add task</button>
     <div class="lbl">WORK</div>
     <div class="g3">${stat(t.overdue, 'Overdue', t.overdue ? 'red' : '')}${stat(t.today, 'Due today')}${stat(t.tomorrow, 'Tomorrow')}</div>
     <div class="g2">${stat(t.meetings, t.meetings === 1 ? 'Meeting' : 'Meetings', '', t.nextMeeting ? 'Next ' + esc(tclock(t.nextMeeting)) : 'None left today')}${stat(t.unread, 'Unread', 'bl', plural(t.inboxes, 'work inbox').replace('inboxs', 'inboxes'))}</div>
@@ -1042,7 +1048,7 @@ function deskView(d){
   const stat = (n, l, sub, cls) => `<div class="st ${cls || ''}"><div><b>${n}</b><span>${l}</span></div><small>${sub}</small></div>`;
   const card = x => { const st = ckState(x);
     return `<div class="dc${st === 'done' ? ' isdone' : ''}" style="--c:${coColor(x.company)}">${ckBtn(x, st)}<a class="dcl" href="${esc(x.link)}" target="_blank" rel="noopener" title="${esc(x.task)}${x.where ? ' · ' + esc(x.where) : ''} · open in ${esc(x.src)}">
-      <div class="tt">${esc(x.task)}</div><div class="tm">${st === 'done' ? '<span class="dn">Done in Paymo</span>' : `<span class="cn">${coName(x)}</span><span class="sr2">${esc(x.src)}${ICON_EXT}</span>${x.late ? `<span class="lt">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="nd">No date</span>' : ''}${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}`}</div></a>${st === 'done' ? `<button type="button" class="undo" data-undo="${esc(x.key)}">Undo</button>` : ''}</div>`; };
+      <div class="tt">${esc(x.task)}</div><div class="tm">${st === 'done' ? `<span class="dn">Done in ${esc(x.src)}</span>` : `<span class="cn">${coName(x)}</span>${x.waiting ? wt(x) : `<span class="sr2">${esc(x.src)}${ICON_EXT}</span>`}${x.late ? `<span class="lt">${lateTxt(x.late)}</span>` : x.noDate ? '<span class="nd">No date</span>' : ''}${x.where ? `<span class="wh">${esc(x.where)}</span>` : ''}`}</div></a>${st === 'done' ? `<button type="button" class="undo" data-undo="${esc(x.key)}">Undo</button>` : ''}</div>`; };
   const col = (w, title, cls) => { const L = shown.filter(x => x.when === w); return `<div class="dkcol"><div class="ch ${cls}">${title}<span>${L.length}</span></div>
       <div class="dkl" data-scroll="${w}">${L.length ? L.map(card).join('') : `<div class="none">${w === 'overdue' ? 'Nothing overdue' : w === 'today' ? 'Nothing due today' : 'Nothing due tomorrow'}${f === 'All' ? '' : ' for ' + esc(f)}.</div>`}</div></div>`; };
   const un = d.unassigned;
@@ -1064,7 +1070,7 @@ function deskView(d){
   return `<div class="dk">
     <header class="dkh"><div><div class="tl"><span class="clk" id="clk">${esc(tclock(Date.now()))}</span><span class="dt">${esc(dhead(d.today))}</span></div>
       <div class="live"><i class="dot${d.sync.errors.length ? ' bad' : ''}"></i>${d.sync.errors.length ? 'Paymo problem · ' : 'Live · '}Paymo ${esc(tclock(d.sync.last))} · Gmail ${esc(tclock(d.sync.gmail))} ${d.sites && d.sites.list.length && svHead(d.sites) ? '· Servers: ' + svHead(d.sites) + ' ' : ''}· <a href="#" data-mode="tv">TV view</a> · v${esc(PAGE_VERSION)}</div></div>
-      <div class="ctrls"><button id="b-rp">${ICON_REFRESH}Refresh Paymo</button><button id="b-rg">${ICON_REFRESH}Refresh Gmail</button><button id="b-ra" class="primary">${ICON_REFRESH}Refresh all</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}</div></header>
+      <div class="ctrls"><button class="primary" data-addtask="1">+ Add task</button><button id="b-rp">${ICON_REFRESH}Refresh Paymo</button><button id="b-rg">${ICON_REFRESH}Refresh Gmail</button><button id="b-ra">${ICON_REFRESH}Refresh all</button>${isAdmin() ? '<button data-go="settings">Settings</button>' : ''}</div></header>
     ${noteHtml()}${setupMsg}${errs}${old}
     <div class="stats">
       ${stat(t.overdue, 'Overdue', t.oldestLate ? 'Oldest ' + lateTxt(t.oldestLate) : 'Nothing late', t.overdue ? 'red' : '')}
@@ -1107,6 +1113,7 @@ function bindHome(){
   $$('[data-mode]').forEach(a => a.onclick = e => { e.preventDefault(); set('dd_mode', a.dataset.mode === 'tv' ? 'tv' : ''); render(); window.scrollTo(0, 0); });
   $$('[data-when]').forEach(b => b.onclick = () => { S.when = b.dataset.when; S.coFilter = 'All'; render(); });
   $$('[data-day]').forEach(b => b.onclick = () => { S.day = b.dataset.day; render(); });
+  $$('[data-addtask]').forEach(b => b.onclick = addOpen);
   $$('[data-cof]').forEach(b => b.onclick = () => { S.coFilter = b.dataset.cof; render(); });
   $$('[data-ask]').forEach(b => b.onclick = () => run(b, async () => {
     const list = b.dataset.ask.split(',').filter(Boolean);
@@ -1130,6 +1137,35 @@ function bindHome(){
       render();
     });
   });
+}
+// ---- Add a task: saved in the Tuna Bagel Google Tasks, under the company picked here ----
+function addOpen(){
+  const d = S.data.dash; if (!d || $('#addbox')) return;
+  const back = document.activeElement, box = document.createElement('div');
+  const pick = S.coFilter && d.companies.some(c => c.name === S.coFilter) ? S.coFilter : '';
+  box.id = 'addbox'; box.className = 'addbox';
+  box.innerHTML = `<form class="card" role="dialog" aria-modal="true" aria-labelledby="ad-h"><h2 id="ad-h">Add a task</h2>
+    ${d.addTo.ready ? '' : `<div class="msg info">${d.addTo.email ? 'It shows here right away. It goes to Google once the new script is in ' + esc(d.addTo.email) + '.' : 'First pick the Gmail account for new tasks in Settings.'}</div>`}
+    <label for="ad-t">Task</label><input id="ad-t" maxlength="300" required autocomplete="off">
+    <label for="ad-c">Company</label><select id="ad-c" required><option value="">Choose…</option>${d.companies.map(c => c.name).concat('Personal').map(n => `<option ${n === pick ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <label for="ad-d">Due</label><input id="ad-d" type="date" value="${esc(d.today)}">
+    <label for="ad-n">Notes (optional)</label><textarea id="ad-n" maxlength="2000"></textarea>
+    <div id="ad-e" role="alert"></div>
+    <div class="ctrls"><button class="primary" id="ad-ok">Add task</button><button type="button" id="ad-x">Cancel</button></div></form>`;
+  const esc1 = e => { if (e.key === 'Escape') close(); };
+  const close = () => { box.remove(); document.removeEventListener('keydown', esc1); if (back && document.body.contains(back)) back.focus(); };
+  document.addEventListener('keydown', esc1); document.body.appendChild(box); $('#ad-t').focus();
+  $('#ad-x').onclick = close;
+  box.querySelector('form').onsubmit = async e => {
+    e.preventDefault(); const b = $('#ad-ok'), due = $('#ad-d').value, company = $('#ad-c').value; b.disabled = true; b.innerHTML = '<span class="spin"></span>'; $('#ad-e').innerHTML = '';
+    try {
+      const r = await call('addTask', { title: $('#ad-t').value, company, due, notes: $('#ad-n').value });
+      S.data.dash = r; close();
+      const far = due && due > r.tomorrow;
+      flash = { text: `Added under ${company}.` + (far ? ` It shows here from the day before it's due, ${dshort(due)}.` : ''), kind: 'ok' };
+      render(); later();
+    } catch(x) { b.disabled = false; b.textContent = 'Add task'; $('#ad-e').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; }
+  };
 }
 function later(){ clearTimeout(S.askTimer); S.askTimer = setTimeout(async () => { if (S.view === 'home' && S.me) { try { S.data.dash = await call('dashboard'); render(); } catch(e){} } }, 75000); }
 let lastTV = null;
@@ -1205,6 +1241,19 @@ Answers are JSON: {"ok":true} or {"ok":false,"error":"..."}.` : '';
       <div class="ctrls" style="margin-top:8px"><button class="primary" id="b-musecopy">Copy the instructions</button>${S.confirm === 'musekey' ? `<button class="danger" id="b-musekey2">Yes, make a new key</button><button data-cancel="1">Keep</button>` : `<button id="b-musekey">New key…</button>`}</div>`
       : `<div class="ctrls"><button id="b-museshow">Show the Muse key and instructions</button></div>`}</div>`;
 }
+function addCard(s){
+  const a = s.addTo, box = s.inboxes.find(b => b.email === a.email), u = S.duetUrl || '';
+  return `<div class="card" id="adding"><h2>Adding tasks</h2>
+    <p class="small mute" style="margin-top:0">Tasks added on the dashboard are saved in this one account's Google Tasks. The company you pick is kept with the task.</p>
+    <label for="addto">Gmail account for new tasks</label><select id="addto"><option value="">Choose…</option>${s.inboxes.map(b => `<option value="${esc(b.email)}" ${b.email === a.email ? 'selected' : ''}>${esc(b.email)}${b.company ? ' · ' + esc(b.company) : ''}</option>`).join('')}</select>
+    ${!a.email ? '' : a.ready ? '<div class="msg ok">Ready. New tasks reach Google within about a minute.</div>'
+      : `<div class="msg warn">This account needs the new script once. In that Gmail account, open its Daily Dashboard script at script.google.com, paste the new code over the old, save, and run <b>setup</b>.</div><button class="primary" data-gmail="${esc(box && box.email !== s.personal ? box.company : '')}">Get the new code</button>`}
+    <h3 style="margin:18px 0 4px">Link for Claude Duet</h3>
+    <p class="small mute" style="margin-top:0">Give Claude Duet this link and it can add tasks. The link explains itself when opened. It can only add tasks; it can't see your tasks or email. Keep it private.</p>
+    ${u ? `<textarea id="dueturl" readonly spellcheck="false" style="min-height:80px" aria-label="Link for Claude Duet">${esc(u)}</textarea>
+      <div class="ctrls" style="margin-top:8px"><button class="primary" id="b-duetcopy">Copy the link</button>${S.confirm === 'duet' ? `<button class="danger" id="b-duetnew2">Yes, make a new link</button><button data-cancel="1">Keep</button>` : `<button id="b-duetnew">New link…</button>`}</div>`
+      : `<button class="primary" id="b-duetshow">Show the link</button>`}</div>`;
+}
 function settingsView(){
   const s = S.data.settings;
   if (!s) return subnav() + spinner();
@@ -1215,7 +1264,7 @@ function settingsView(){
       ${p.error ? `<div class="msg err">${esc(p.error)}</div>` : ''}</div>
       <div class="ctrls" style="flex:1 1 320px"><input id="k-${p.slot}" autocomplete="off" spellcheck="false" placeholder="${p.connected ? 'Paste a new key to replace it' : 'Paste the Paymo API key'}" aria-label="API key for Paymo account ${p.slot}" style="flex:1 1 200px">
       <button class="primary" data-key="${p.slot}">${p.connected ? 'Replace' : 'Connect'}</button>${p.connected ? `<button class="danger" data-unkey="${p.slot}">Disconnect</button>` : ''}</div></div>`;
-  return `${subnav()}${noteHtml()}${linkCard(s)}${tvCard(s)}${museCard()}
+  return `${subnav()}${noteHtml()}${addCard(s)}${linkCard(s)}${tvCard(s)}${museCard()}
     <div class="card"><h2>Paymo accounts</h2>
       <p class="small mute" style="margin-top:0">In each Paymo account, open <b>My Account → API keys</b> and generate a key. The dashboard shows open tasks assigned to the key's owner. Keys are checked with Paymo before they're saved and never shown again.</p>
       <div class="list">${s.slots.map(slot).join('')}</div>
@@ -1292,6 +1341,11 @@ function bindSettings(){
     let okc = false; try { await navigator.clipboard.writeText(S.tvUrl); okc = true; } catch(e){}
     if (!okc) { const t = $('#rep'); t.value = S.tvUrl; t.select(); try { okc = document.execCommand('copy'); } catch(e){} }
     flash = okc ? { text: 'TV link copied.', kind: 'ok' } : { text: 'Copying was blocked. Copy the part of the command that starts with https:// and ends before the last quote.', kind: 'err' }; render(); });
+  const at = $('#addto'); if (at) at.onchange = () => { if (at.value) run(null, async () => done(await call('setTasksEmail', { email: at.value }), 'New tasks go to ' + at.value + '.')); };
+  const du = $('#b-duetshow'); if (du) du.onclick = () => run(du, async () => { S.duetUrl = (await call('duetInfo')).url; render(); });
+  const dc = $('#b-duetcopy'); if (dc) dc.onclick = () => run(dc, async () => { const okc = await copyText(S.duetUrl); note(okc ? 'Link copied. Paste it to Claude Duet.' : 'Copying was blocked. Select the link in the box and copy it.', okc ? 'ok' : 'err'); });
+  const dn = $('#b-duetnew'); if (dn) dn.onclick = () => { S.confirm = 'duet'; render(); };
+  const dn2 = $('#b-duetnew2'); if (dn2) dn2.onclick = () => run(dn2, async () => { S.duetUrl = (await call('newDuetKey')).url; S.confirm = null; note('New link made. The old one no longer works.', 'ok'); });
   const ms = $('#b-museshow'); if (ms) ms.onclick = () => run(ms, async () => { S.museInfo = await call('museInfo'); render(); });
   const mk = $('#b-musekey'); if (mk) mk.onclick = () => { S.confirm = 'musekey'; render(); };
   const mk2 = $('#b-musekey2'); if (mk2) mk2.onclick = () => run(mk2, async () => { S.museInfo = await call('newMuseKey'); S.confirm = null; flash = { text: 'New Muse key made. Give Muse the new instructions; the old key stops working.', kind: 'ok' }; render(); });
@@ -1302,7 +1356,7 @@ function bindSettings(){
   const to = $('#b-tvout'); if (to) to.onclick = () => { S.confirm = 'tvout'; render(); };
   const to2 = $('#b-tvout2'); if (to2) to2.onclick = () => run(to2, async () => { await call('tvSignOut'); S.confirm = null; S.tvUrl = ''; s.tvs = 0; flash = { text: 'Every TV is signed out. Make a new TV link to set one up again.', kind: 'ok' }; render(); });
   const fp = $('#f-pem'); if (fp) fp.onsubmit = e => { e.preventDefault(); run($('#b-pem'), async () => done(await call('setPersonal', { email: $('#pem').value }), 'Personal Gmail saved.')); };
-  $$('[data-gmail]').forEach(b => b.onclick = () => run(b, async () => { S.repFor = b.dataset.gmail || 'Personal'; S.repCode = await call('reporterCode', { company: S.repFor }); render(); window.scrollTo(0, 0); }));
+  $$('[data-gmail]').forEach(b => b.onclick = () => run(b, async () => { S.repFor = b.dataset.gmail || 'Personal'; S.repCode = await call('reporterCode', { company: S.repFor }); render(); const lc = $('.card.link'); if (lc && lc.scrollIntoView) lc.scrollIntoView(); }));
 }
 
 // ---------------- users ----------------

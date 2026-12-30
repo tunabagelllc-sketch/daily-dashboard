@@ -6,7 +6,7 @@
  * Gmail counts arrive from reporter.gs, a small script pasted into each Gmail account, which posts
  * its counts to this web app every 15 minutes with a shared secret.
  *
- * Tabs (created by setup): Companies, Tasks, Rules, Inboxes, History, Users, Sessions, Login log, Settings, Log
+ * Tabs (created by setup): Companies, Tasks, Rules, Inboxes, GTasks, TaskQueue, Events, History, Users, Sessions, Login log, Settings, Log
  */
 var App = (function () {
   'use strict';
@@ -23,8 +23,10 @@ var App = (function () {
   var REPORTER_VERSION = 2;
   var WEATHER = { place: 'Toms River', zip: '08755', lat: 40.0, lon: -74.22 };   // shown on the TV; changeable in Script Properties WEATHER_JSON               // reporter.gs that also sends calendar events and Google Tasks
 
-  var VERSION = '3.2';
+  var VERSION = '3.3';
+  var TASKS_REPORTER = 3;                 // reporter.gs that can also add and check off Google Tasks; only one account needs it
   var UPDATES = [
+    ['3.3', 'Dec 30, 2026', 'Add tasks from the dashboard: pick the company and the due date, and it is saved in the Tuna Bagel Google Tasks. Those Google tasks can be checked off here too. Settings has a link for Claude Duet to add tasks. Only the Tuna Bagel Gmail needs the new script.'],
     ['3.2', 'Dec 28, 2026', 'Alert quiet times now cover Yom Tov too, from sundown the evening before until 15 minutes after sundown when it ends. Settings, Alerts shows the next one.'],
     ['3.1', 'Dec 28, 2026', 'Alert quiet times: no email, text or call from midnight to 6 AM, or from Friday sundown until 15 minutes after sundown on Saturday. If a site is still down when quiet time ends, you get the alert then. Change the times under Settings, Alerts.'],
     ['3.0', 'Dec 27, 2026', 'Alerts: when a site goes down you get an email, and once Twilio is filled in under Settings, a text and a phone call. You also get an email and a text when it comes back.'],
@@ -62,7 +64,8 @@ var App = (function () {
     'Tasks': ['Account', 'Task ID', 'Task', 'Project ID', 'Project', 'Client ID', 'Client', 'Due', 'Company', 'Matched by'],
     'Rules': ['Account', 'Key', 'Name', 'Company', 'Set by', 'Set at'],
     'Inboxes': ['Email', 'Company', 'Unread', 'Inbox', 'Checked', 'Note'],
-    'GTasks': ['Email', 'List', 'Task ID', 'Task', 'Due', 'Link'],
+    'GTasks': ['Email', 'List', 'Task ID', 'Task', 'Due', 'Link', 'List ID'],
+    'TaskQueue': ['ID', 'Op', 'Email', 'Task', 'Notes', 'Due', 'Company', 'List ID', 'Google ID', 'Status', 'Created', 'By', 'Tries', 'Error'],
     'Events': ['Email', 'Calendar', 'Event ID', 'Title', 'Start', 'End', 'All day', 'Location'],
     'History': ['Date', 'Due today', 'Overdue', 'Needs a company', 'Unread', 'Inbox'],
     'Users': ['Email', 'Name', 'Role', 'Status', 'Last login', 'Requested at', 'Approved by'],
@@ -902,6 +905,7 @@ var App = (function () {
 
   /** Check off a Paymo task from the dashboard (done: true), or put it back (done: false, for Undo). */
   function completeTask(a, u) {
+    if (/^[gn]/.test(String(a.key || ''))) return completeGTask_(String(a.key), a.done !== false, norm_(u && u.Email));
     var slot = String(a.account || ''), id = String(a.taskId || ''), done = a.done !== false;
     if (!/^[12]$/.test(slot) || !/^\d{1,15}$/.test(id)) throw new Error('That is not a Paymo task.');
     var c = CacheService.getScriptCache(), ck = 'undo:p' + slot + ':' + id;
@@ -963,7 +967,7 @@ var App = (function () {
     return (list || []).slice(0, 300).map(function (t) {
       var due = String(t.due || '').slice(0, 10), link = String(t.link || '');
       return { 'Email': email, 'List': clean_(t.list || '', 100), 'Task ID': clean_(t.id || '', 120), 'Task': clean_(t.title || '(no title)', 300),
-               'Due': /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', 'Link': /^https:\/\/[^\s"'<>]+$/.test(link) ? link : '' };
+               'Due': /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', 'Link': /^https:\/\/[^\s"'<>]+$/.test(link) ? link : '', 'List ID': clean_(t.listId || '', 200) };
     });
   }
   function cleanEvents_(email, list) {
@@ -976,7 +980,7 @@ var App = (function () {
 
   function gtasks_() {
     return read_('GTasks').rows.map(function (r) {
-      return { email: norm_(r.Email), list: String(r.List || ''), id: String(r['Task ID'] || ''), task: String(r.Task || ''), due: dstr_(r.Due), link: String(r.Link || '') };
+      return { email: norm_(r.Email), list: String(r.List || ''), id: String(r['Task ID'] || ''), task: String(r.Task || ''), due: dstr_(r.Due), link: String(r.Link || ''), listId: String(r['List ID'] || '') };
     }).filter(function (t) { return t.email && t.task; });
   }
 
@@ -1006,15 +1010,230 @@ var App = (function () {
     gts.forEach(function (g) {
       var b = g.due ? bucket_(g.due, today) : 'today';
       if (b !== 'today' && b !== 'overdue' && b !== 'tomorrow') return;
-      var personal = coOf(g.email) === 'Personal';
-      out.push({ src: 'Google Tasks', key: 'g' + g.email + ':' + g.id, link: g.link || 'https://tasks.google.com/', email: g.email,
-                 task: g.task, where: g.list, company: personal ? '' : coOf(g.email), due: g.due, noDate: !g.due, when: b,
+      var co = g.company || coOf(g.email), personal = co === 'Personal';
+      out.push({ src: 'Google Tasks', key: g.key || 'g' + g.email + ':' + g.id, canCheck: !!g.canCheck, waiting: !!g.waiting, problem: g.problem || '', link: g.link || 'https://tasks.google.com/', email: g.email,
+                 task: g.task, where: g.list, company: personal ? '' : co, due: g.due, noDate: !g.due, when: b,
                  late: b === 'overdue' ? daysLate_(g.due, today) : 0, personal: personal });
     });
     return out.sort(function (x, y) {
       var dx = x.due || today, dy = y.due || today;
       return dx < dy ? -1 : dx > dy ? 1 : x.task.localeCompare(y.task);
     });
+  }
+
+
+  // ---------- adding and checking off Google Tasks ----------
+  // Google only lets a script reach its own account's tasks, so the dashboard keeps a short to-do list (TaskQueue) and
+  // reporter.gs version 3, in the one Gmail account that holds the tasks, carries it out within about a minute.
+  // The company picked for a task stays in TaskQueue, matched by the task's Google ID.
+  // Op: add, done or reopen. Status: waiting, synced (an add that is in Google), cancelled (checked off before it got there), error.
+  function txt_(s, max) { return String(s == null ? '' : s).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, ' ').trim().slice(0, max); }
+  function qRows_() {
+    return read_('TaskQueue').rows.map(function (r) {
+      var o = {}; T.TaskQueue.forEach(function (k) { o[k] = String(r[k] == null ? '' : r[k]); });
+      o.Due = dstr_(r.Due); return o;
+    }).filter(function (o) { return o.ID; });
+  }
+  /** Saves the whole list, every cell as plain text, and notes which accounts have something waiting. */
+  function qSave_(rows) {
+    replace_('TaskQueue', rows.map(function (r) {
+      var o = {}; T.TaskQueue.forEach(function (k) { var v = String(r[k] == null ? '' : r[k]); o[k] = v ? "'" + v : ''; }); return o;
+    }));
+    var wait = {}; rows.forEach(function (r) { if (r.Status === 'waiting') wait[r.Email] = 1; });
+    inboxes_().forEach(function (b) { if (wait[b.email]) props_().setProperty('jobs:' + b.email, '1'); else props_().deleteProperty('jobs:' + b.email); });
+  }
+  function qNew_(op, o, by) {
+    return { 'ID': Utilities.getUuid(), 'Op': op, 'Email': o.email, 'Task': o.task || '', 'Notes': o.notes || '', 'Due': o.due || '', 'Company': o.company || '',
+             'List ID': o.listId || '', 'Google ID': o.id || '', 'Status': 'waiting', 'Created': String(Date.now()), 'By': by || '', 'Tries': '0', 'Error': '' };
+  }
+  function reporterVer_(email) { return Number(props_().getProperty('rv:' + email) || 1); }
+  /** The Gmail account new tasks are saved in: the one picked in Settings, or Tuna Bagel's. */
+  function tasksEmail_() {
+    var boxes = inboxes_(), set = norm_(props_().getProperty('TASKS_EMAIL')), pe = personalEmail_();
+    if (set && boxes.some(function (b) { return b.email === set; })) return set;
+    var hit = boxes.filter(function (b) { return b.email !== pe && /^tuna\s*bagel/i.test(b.company); })[0];
+    return hit ? hit.email : '';
+  }
+  function addTo_() { var e = tasksEmail_(); return { email: e, ready: !!e && reporterVer_(e) >= TASKS_REPORTER }; }
+  function setTasksEmail(a) {
+    var email = norm_(a.email);
+    if (!inboxes_().some(function (b) { return b.email === email; })) throw new Error('Pick a Gmail account that is on the dashboard.');
+    withLock_(function () {
+      props_().setProperty('TASKS_EMAIL', email);
+      var rows = qRows_(); rows.forEach(function (r) { if (r.Op === 'add' && (r.Status === 'waiting' || r.Status === 'error')) { r.Email = email; r.Status = 'waiting'; r.Tries = '0'; } });
+      qSave_(rows);
+    });
+    return getSettings();
+  }
+
+  /** Google Tasks with their picked company, minus the ones just checked off, plus the ones still on their way to Google. */
+  function withQueue_(gts, cos) {
+    var co = {}, hide = {}, valid = { 'Personal': 1 }, out = [], ver = {}, have = {}, q = qRows_();
+    cos.forEach(function (c) { valid[c.name] = 1; });
+    q.forEach(function (r) {
+      if (r['Google ID'] && r.Op === 'add' && valid[r.Company]) co[r['Google ID']] = r.Company;
+      if (r['Google ID'] && r.Op === 'done' && r.Status === 'waiting') hide[r['Google ID']] = 1;
+    });
+    gts.forEach(function (g) {
+      if (hide[g.id]) return;
+      if (!(g.email in ver)) ver[g.email] = reporterVer_(g.email);
+      g.company = co[g.id] || ''; g.canCheck = !!g.listId && ver[g.email] >= TASKS_REPORTER;
+      out.push(g);
+    });
+    q.forEach(function (r) {
+      if (r.Op !== 'add' || (r.Status !== 'waiting' && r.Status !== 'error')) return;
+      out.push({ key: 'n' + r.ID, email: r.Email, list: '', id: r.ID, task: r.Task, due: r.Due, link: '', company: valid[r.Company] ? r.Company : '',
+                 canCheck: true, waiting: true, problem: r.Status === 'error' ? r.Error || 'Google did not take it' : '' });
+    });
+    return out;
+  }
+
+  function dueOf_(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (!s || s === 'none') return '';
+    if (s === 'today') return today_();
+    if (s === 'tomorrow') return tomorrow_();
+    var d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T12:00:00Z') : null;
+    if (!d || isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) throw new Error('Type the due date as YYYY-MM-DD, or today, tomorrow or none.');
+    return s;
+  }
+  /** A company as typed ("mann" is enough when only one fits). Never guesses. */
+  function pickCo_(v) {
+    var names = companies_().map(function (c) { return c.name; }).concat(['Personal']), key = function (x) { return String(x).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var k = key(v || ''), hit = names.filter(function (n) { return key(n) === k; });
+    if (!hit.length && k.length > 2) hit = names.filter(function (n) { return key(n).indexOf(k) === 0 || k.indexOf(key(n)) === 0; });
+    if (hit.length !== 1) throw new Error('Pick a company: ' + names.join(', ') + '.');
+    return hit[0];
+  }
+  /** Saves a new task. once: skip it when the same one was added in the last 10 minutes (a link can be opened twice). */
+  function newGTask_(a, by, once) {
+    var title = txt_(a.title, 300).replace(/\n/g, ' ');
+    if (!title) throw new Error('Type the task.');
+    var company = pickCo_(a.company), due = dueOf_(a.due), notes = txt_(a.notes, 2000);
+    return withLock_(function () {
+      var email = tasksEmail_();
+      if (!email) throw new Error('Pick the Gmail account for new tasks in Settings, under Adding tasks.');
+      var rows = qRows_();
+      var same = once && rows.some(function (r) { return r.Op === 'add' && r.Task === title && r.Company === company && r.Due === due && Date.now() - Number(r.Created) < 600000; });
+      if (!same) { rows.push(qNew_('add', { email: email, task: title, notes: notes, due: due, company: company }, by)); qSave_(rows); }
+      return { task: title, company: company, due: due, repeat: !!same };
+    });
+  }
+  function addTask(a, u) { newGTask_(a, norm_(u.Email), false); return dashboard(a, u); }
+
+  /** Check off (or put back) a Google task. The key is the one the page has: g<email>:<Google ID>, or n<queue ID> while it is on its way. */
+  function completeGTask_(key, done, by) {
+    return withLock_(function () {
+      var rows = qRows_(), email, gid, i;
+      if (key.charAt(0) === 'n') {
+        var row = rows.filter(function (r) { return r.Op === 'add' && r.ID === key.slice(1); })[0];
+        if (!row) throw new Error('That task is no longer on the list. Refresh the page.');
+        if (!row['Google ID']) { row.Status = done ? 'cancelled' : 'waiting'; row.Tries = '0'; qSave_(rows); return { ok: true, done: done }; }
+        email = row.Email; gid = row['Google ID'];
+      } else { i = key.indexOf(':'); email = norm_(key.slice(1, i)); gid = key.slice(i + 1); }
+      var c = cache_(), ck = 'undo:g' + hash_(email + ':' + gid), keep = null;
+      if (done) {
+        keep = gtasks_().filter(function (g) { return g.email === email && g.id === gid; })[0];
+        if (!keep) throw new Error('That task is no longer on the list. Refresh the page.');
+        if (!keep.listId || reporterVer_(email) < TASKS_REPORTER) throw new Error('That task can only be checked off in Google Tasks.');
+        c.put(ck, JSON.stringify(keep), 3600);
+      } else {
+        try { keep = JSON.parse(c.get(ck) || 'null'); } catch (x) {}
+        if (!keep) throw new Error('Too late to undo here. Reopen the task in Google Tasks.');
+        c.remove(ck);
+        if (!gtasks_().some(function (g) { return g.email === email && g.id === gid; })) putGTask_(email, { id: gid, title: keep.task, due: keep.due, list: keep.list, listId: keep.listId, link: keep.link });
+      }
+      rows = rows.filter(function (r) { return !(r['Google ID'] === gid && (r.Op === 'done' || r.Op === 'reopen')); });
+      rows.push(qNew_(done ? 'done' : 'reopen', { email: email, task: keep.task, id: gid, listId: keep.listId }, by));
+      qSave_(rows);
+      return { ok: true, done: done };
+    });
+  }
+  function putGTask_(email, t) {
+    var mine = read_('GTasks').rows.filter(function (r) { return norm_(r.Email) === email && String(r['Task ID']) !== t.id; })
+      .map(function (r) { return { id: r['Task ID'], title: r.Task, due: dstr_(r.Due), list: r.List, listId: r['List ID'], link: r.Link }; });
+    replaceFor_('GTasks', email, cleanTasks_(email, mine.concat([t])));
+  }
+
+  /** What the reporter should do in its Google Tasks now. */
+  function jobsFor_(email) {
+    if (!props_().getProperty('jobs:' + email)) return [];
+    return qRows_().filter(function (r) { return r.Email === email && r.Status === 'waiting'; }).slice(0, 40).map(function (r) {
+      return { id: r.ID, op: r.Op, title: r.Task, due: r.Due, listId: r['List ID'], taskId: r['Google ID'],
+               notes: r.Op === 'add' ? (r.Notes ? r.Notes + '\n\n' : '') + 'Company: ' + r.Company : '' };
+    });
+  }
+  /** What the reporter did. */
+  function jobsDone_(email, list) {
+    withLock_(function () {
+      var rows = qRows_(), drop = {};
+      list.slice(0, 60).forEach(function (x) {
+        var r = rows.filter(function (y) { return y.ID === String(x.id) && y.Email === email; })[0];
+        if (!r || r.Status === 'synced') return;
+        if (x.ok !== true) {
+          r.Tries = String(n_(r.Tries) + 1); r.Error = mt_(x.error, 200);
+          if (n_(r.Tries) >= 5) {
+            logError('Google Tasks (' + email + '), ' + r.Op + ' "' + r.Task + '": ' + r.Error);
+            if (r.Op === 'add') r.Status = r.Status === 'cancelled' ? 'cancelled' : 'error'; else drop[r.ID] = 1;
+          }
+          return;
+        }
+        if (r.Op === 'add') {
+          r['Google ID'] = mt_(x.taskId, 120); r['List ID'] = mt_(x.listId, 200); r.Error = '';
+          var gone = r.Status === 'cancelled';
+          r.Status = 'synced';
+          if (gone) rows.push(qNew_('done', { email: email, task: r.Task, id: r['Google ID'], listId: r['List ID'] }, r.By));
+          else putGTask_(email, { id: r['Google ID'], title: r.Task, due: r.Due, list: x.list, listId: r['List ID'], link: x.link });
+        } else {
+          drop[r.ID] = 1;
+          if (r.Op === 'done') {
+            var left = read_('GTasks').rows.filter(function (g) { return !(norm_(g.Email) === email && String(g['Task ID']) === r['Google ID']); });
+            replace_('GTasks', left.map(function (g) { g.Due = dstr_(g.Due); return g; }));
+          }
+        }
+      });
+      qSave_(rows.filter(function (r) { return !drop[r.ID]; }));
+    });
+  }
+  /** Forget finished tasks, a few days after they leave Google's open list. */
+  function qTidy_(email, open) {
+    var ids = {}, rows = qRows_(), old = Date.now() - 3 * DAY; open.forEach(function (t) { ids[String(t.id)] = 1; });
+    var keep = rows.filter(function (r) { return r.Email !== email || Number(r.Created) > old || !(r.Status === 'cancelled' || (r.Status === 'synced' && !ids[r['Google ID']])); });
+    if (keep.length !== rows.length) qSave_(keep);
+  }
+
+  // The link for Claude Duet: opened as it is, it explains itself; with a task on the end, it adds the task. It can do nothing else.
+  function duetKey_() {
+    var k = props_().getProperty('DUET_KEY');
+    if (!k) { k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40); props_().setProperty('DUET_KEY', k); }
+    return k;
+  }
+  function duetInfo() { return { url: appUrl_() + '?addtask=' + duetKey_() }; }
+  function newDuetKey() { props_().deleteProperty('DUET_KEY'); return duetInfo(); }
+  function duetIn_(p) {
+    try {
+      var k = props_().getProperty('DUET_KEY');
+      if (!k || String(p.addtask || '') !== k) throw new Error('This link no longer works. Ask Yanky for the new one.');
+      if (!String(p.title || '').trim()) return duetHelp_();
+      var c = cache_(), n = Number(c.get('duet:n') || 0);
+      if (n >= 60) throw new Error('Too many tasks in the last hour. Try again later.');
+      var r = newGTask_(p, 'Claude Duet', true);
+      c.put('duet:n', String(n + 1), 3600);
+      return JSON.stringify({ ok: true, added: !r.repeat, task: r.task, company: r.company, due: r.due || 'none', message: r.repeat ? 'Already added a few minutes ago, so it was not added twice.' : 'Added.' });
+    } catch (err) { return JSON.stringify({ ok: false, error: String(err.message || err) }); }
+  }
+  function duetHelp_() {
+    var u = duetInfo().url;
+    return ["Daily Dashboard: add a task to Yanky's list", '',
+      'To add a task, open this link with the task on the end (a normal GET; follow redirects):', '',
+      u + '&title=Call%20the%20printer&company=Fleishigs&due=' + tomorrow_(), '',
+      'title    required. The task, URL-encoded.',
+      'company  required. One of: ' + companies_().map(function (c) { return c.name; }).join(', ') + ', Personal.',
+      'due      optional. YYYY-MM-DD, today or tomorrow. Leave it out for no date. Today is ' + today_() + '.',
+      'notes    optional. Extra details.', '',
+      'Or POST the same fields as JSON, with "addtask" set to the code in this link, to ' + appUrl_(), '',
+      'The answer is JSON: {"ok":true,"added":true,...} or {"ok":false,"error":"..."}. The task is added only when ok is true.',
+      'One link per task. If it is not clear which company a task is for, ask Yanky first.'].join('\n');
   }
 
 
@@ -1074,7 +1293,7 @@ var App = (function () {
     var names = {}; SLOTS.forEach(function (s) { names[String(s)] = acctName_(s); });
     var coByEmail = {}; boxes.forEach(function (b) { coByEmail[b.email] = b.company; });
     var coOf = function (email) { return email === pe ? 'Personal' : (coByEmail[email] || ''); };
-    var items = taskItems_(tasks, gtasks_(), today, names, coOf);
+    var items = taskItems_(tasks, withQueue_(gtasks_(), cos), today, names, coOf);
     var work = items.filter(function (t) { return !t.personal; }), mine = items.filter(function (t) { return t.personal; });
 
     var byCo = {};
@@ -1133,7 +1352,7 @@ var App = (function () {
     return { today: today, tomorrow: tmr, now: now, version: VERSION, totals: t, companies: cos.map(function (c) { return byCo[c.name]; }),
              looseInboxes: loose, tasks: work, personal: p, events: events, next: next, unassigned: unassigned,
              sync: { last: s.last || 0, errors: s.errors || [], gmail: gmailLast }, connected: connected, inboxCount: workBoxes.length, oldScripts: old,
-             weather: weather_(), sites: sites_() };
+             weather: weather_(), sites: sites_(), addTo: addTo_() };
   }
 
   function refresh(a, u) {
@@ -1207,6 +1426,7 @@ var App = (function () {
     var out = { ok: false };
     try {
       var b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+      if (b.addtask) return ContentService.createTextOutput(duetIn_(b)).setMimeType(ContentService.MimeType.JSON);
       if (b.muse) return ContentService.createTextOutput(JSON.stringify(museIn_(b))).setMimeType(ContentService.MimeType.JSON);
       var secret = props_().getProperty('REPORT_SECRET');
       if (!secret || String(b.secret || '') !== secret) throw new Error('Wrong secret.');
@@ -1215,9 +1435,16 @@ var App = (function () {
       if (b.check === true) {
         // A quick "anything for me?" ping from the reporter, every minute. Writes nothing.
         out = { ok: true, refresh: !!props_().getProperty('ask:' + email) };
+        if (n_(b.version) >= TASKS_REPORTER) out.jobs = jobsFor_(email);
         return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
       }
+      if (Array.isArray(b.results)) {
+        jobsDone_(email, b.results);
+        return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+      }
       var hint = String(b.company || '').trim();
+      // An older copy of the script still running in the same account must not undo what the newer one set up.
+      var ver = Math.max(1, Math.round(n_(b.version)) || 1), older = ver < reporterVer_(email);
       props_().deleteProperty('ask:' + email);
       withLock_(function () {
         var t = read_('Inboxes'), row = null;
@@ -1227,10 +1454,10 @@ var App = (function () {
         var o = { 'Email': email, 'Company': company, 'Unread': Math.max(0, Math.round(n_(b.unread))), 'Inbox': Math.max(0, Math.round(n_(b.inbox))),
                   'Checked': new Date(), 'Note': clean_(b.note || '', 200) };
         if (row) { o._row = row._row; write_(t, o); } else append_('Inboxes', o);
-        if (Array.isArray(b.gtasks)) replaceFor_('GTasks', email, cleanTasks_(email, b.gtasks));
+        if (Array.isArray(b.gtasks) && !older) { replaceFor_('GTasks', email, cleanTasks_(email, b.gtasks)); qTidy_(email, b.gtasks); }
         if (Array.isArray(b.events)) replaceFor_('Events', email, cleanEvents_(email, b.events));
       });
-      props_().setProperty('rv:' + email, String(Math.max(1, Math.round(n_(b.version)) || 1)));
+      if (!older) props_().setProperty('rv:' + email, String(ver));
       out = { ok: true };
     } catch (err) {
       out = { ok: false, error: String(err.message || err) };
@@ -1353,7 +1580,7 @@ var App = (function () {
     var errors = read_('Log').rows.slice(-30).reverse().map(function (r) { return { time: fmt_(r.Time), msg: String(r.Message || '') }; });
     return { slots: slots, companies: companies_(), inboxes: inboxes_(), rules: rules, secret: props_().getProperty('REPORT_SECRET') || '',
              url: appUrl_(), sync: { last: s.last || 0, seconds: s.seconds, errors: s.errors || [] }, errors: errors, version: VERSION, updates: UPDATES,
-             personal: personalEmail_(), tvs: tvCount_(), sites: sites_(), usage: usage_(), alerts: alertInfo_(),
+             personal: personalEmail_(), tvs: tvCount_(), sites: sites_(), usage: usage_(), alerts: alertInfo_(), addTo: addTo_(),
              oldScripts: inboxes_().filter(function (b) { return Number(props_().getProperty('rv:' + b.email) || 1) < REPORTER_VERSION; }).map(function (b) { return b.email; }) };
   }
 
@@ -1413,6 +1640,9 @@ var App = (function () {
         var t = read_(tab);
         t.rows.forEach(function (r) { if (renames[r.Company]) { r.Company = renames[r.Company]; write_(t, r); } });
       });
+      var q = qRows_(), moved = false;
+      q.forEach(function (r) { if (renames[r.Company]) { r.Company = renames[r.Company]; moved = true; } });
+      if (moved) qSave_(q);
       rematch_();
     });
     return getSettings();
@@ -1483,6 +1713,10 @@ var App = (function () {
   // ---------- web ----------
   function doGet(e) {
     var p = (e && e.parameter) || {};
+    if (p.addtask) {
+      var ans = duetIn_(p);
+      return ContentService.createTextOutput(ans).setMimeType(ans.charAt(0) === '{' ? ContentService.MimeType.JSON : ContentService.MimeType.TEXT);
+    }
     if (p.action) {
       var args = {};
       try { args = JSON.parse(p.args || '{}'); } catch (x) {}
@@ -1515,10 +1749,10 @@ var App = (function () {
   }
 
   var PUBLIC = { requestPin: requestPin, verifyPin: verifyPin, clientError: clientError };
-  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer, completeTask: completeTask, checkSites: checkSites };
+  var USER = { whoami: whoami, version: version, logout: logout, dashboard: dashboard, refresh: refresh, refreshPaymo: refreshPaymo, refreshGmail: refreshGmail, refreshAll: refreshAll, assign: assign, askInbox: askInbox, museFeed: museFeed, museAnswer: museAnswer, completeTask: completeTask, addTask: addTask, checkSites: checkSites };
   var ADMIN = { listUsers: listUsers, addUser: addUser, setUser: setUser, removeUser: removeUser, signOutUser: signOutUser, listLoginLog: listLoginLog,
                 getSettings: getSettings, setPersonal: setPersonal, tvLink: tvLink, tvInfo: tvInfo, tvSignOut: tvSignOut, saveKey: saveKey, removeKey: removeKey, saveCompanies: saveCompanies, setInbox: setInbox,
-                removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey, saveSites: saveSites, saveAlerts: saveAlerts, testAlert: testAlert };
+                removeInbox: removeInbox, removeRule: removeRule, newSecret: newSecret, syncNow: syncNow, reporterCode: reporterCode, museInfo: museInfo, newMuseKey: newMuseKey, setTasksEmail: setTasksEmail, duetInfo: duetInfo, newDuetKey: newDuetKey, saveSites: saveSites, saveAlerts: saveAlerts, testAlert: testAlert };
 
   function api(action, args) {
     args = args || {};

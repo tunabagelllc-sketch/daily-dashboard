@@ -128,6 +128,18 @@ const text = () => w.document.getElementById('app').textContent;
     $('.dc.isdone [data-undo]').click(); await wait(80);
     ok(!$('.dc.isdone') && !$('#cktoast') && api('dashboard', { token: T }).data.tasks.some(t => t.key === key), 'Undo puts it back');
   }
+  {
+    post({ email: 'tb@gmail.com', unread: 1, company: 'Tuna Bagel', version: 3, gtasks: [] });
+    $('#b-rp').click(); await wait(80);
+    $('[data-addtask]').click();
+    ok($('#addbox') && $('#ad-d').value === today && $$('#ad-c option').length === 9, 'Add task opens with today and every company plus Personal');
+    $('#ad-t').value = 'New <i>one</i>'; $('#ad-c').value = 'Fleishigs';
+    $('#addbox form').dispatchEvent(new w.Event('submit', { cancelable: true, bubbles: true })); await wait(80);
+    const c = $$('.dc').find(x => /New <i>one<\/i>/.test(x.textContent));
+    ok(!$('#addbox') && c && /Fleishigs/.test(c.textContent) && /Going to Google/.test(c.textContent) && /Added under Fleishigs/.test(text()), 'the new task shows at once under its company');
+    c.querySelector('[data-ck]').click(); await wait(80);
+    ok($('.dc.isdone') && $('.dc.isdone [data-undo]') && !api('dashboard', { token: T }).data.tasks.some(t => /New/.test(t.task)), 'a Google task can be checked off, with Undo');
+  }
   ok(!$('.dkw') && $('#muse') && $('#muse').hidden, 'no weather on desktop; Muse panel hidden while Muse is quiet');
   ok($$('.dka .sv').length === 6 && $$('.dka .sv.dn').length === 1 && /Error 530/.test($('.sv.dn').textContent) && /1 down/.test($('.dkh .live').textContent), 'servers panel on desktop shows the one that is down');
   $('#b-sv').click(); await wait(60); ok(/Servers checked/.test(text()), 'Check now works');
